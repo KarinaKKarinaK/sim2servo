@@ -12,7 +12,7 @@ class SMS_STS;  // Feetech SDK servo interface (SCServo.h)
 namespace sim2servo {
 
 // Bus for Feetech STS/SMS servos (STS3215) on Feetech's FTServo_Linux SDK. One sync read of
-// position and speed and one sync write of goal positions per tick. Linux only.
+// position and speed and one sync write of goal positions per tick. Linux and macOS.
 // Not yet tested on hardware.
 class FeetechBus final : public Bus {
  public:

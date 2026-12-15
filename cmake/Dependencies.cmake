@@ -98,9 +98,14 @@ function(sim2servo_fix_mujoco_install_name target)
 endfunction()
 
 # Feetech FTServo_Linux SDK (MIT). Its own CMakeLists needs CMake 2.8, so build the sources here.
+# The sources are used as fetched, with no patch. On macOS, SCSerial.cpp names B500000 and B1000000,
+# which macOS termios lacks; they are defined to their numeric rate (a macOS termios speed is the
+# rate itself) only so the file compiles. FeetechBus does not call SCSerial::begin on macOS; it
+# opens the port with open_serial_macos (core/src/serial_latency.cpp), which sets 1 Mbaud through
+# IOSSIOSPEED.
 if(SIM2SERVO_WITH_FEETECH)
-  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    message(FATAL_ERROR "FTServo_Linux uses Linux-only termios baud rates; FeetechBus is Linux only")
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT APPLE)
+    message(FATAL_ERROR "FeetechBus is built for Linux and macOS; set SIM2SERVO_WITH_FEETECH=OFF")
   endif()
   FetchContent_Declare(ftservo
     URL https://github.com/ftservo/FTServo_Linux/archive/06fd3356dbd7bccd886b5a70d7ae0fccc6c76d38.tar.gz
@@ -114,6 +119,9 @@ if(SIM2SERVO_WITH_FEETECH)
     ${ftservo_SOURCE_DIR}/src/SMS_STS.cpp)
   target_include_directories(ftservo SYSTEM PUBLIC ${ftservo_SOURCE_DIR}/src)
   target_compile_options(ftservo PRIVATE -w)
+  if(APPLE)
+    target_compile_definitions(ftservo PRIVATE B500000=500000 B1000000=1000000)
+  endif()
 endif()
 
 # ROBOTIS DynamixelSDK 4.1.0 (Apache-2.0), C++ part. Its CMakeLists builds and installs a shared

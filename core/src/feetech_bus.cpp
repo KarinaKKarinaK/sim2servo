@@ -8,6 +8,8 @@
 #include <array>
 #include <iostream>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "sim2servo/serial_latency.hpp"
 #include "sim2servo/units.hpp"
@@ -17,8 +19,24 @@ namespace sim2servo {
 namespace {
 
 // SCSerial::end() sets fd to -1 before closing it, so the port is never closed. Close it here.
+// On macOS the port is opened here too: SCSerial::begin only knows Linux termios rates.
 class SerialSdk final : public SMS_STS {
  public:
+  // Returns lines to log. Throws if the port cannot be opened.
+  std::vector<std::string> open_port(int baudrate, const std::string& port) {
+#if defined(__APPLE__)
+    std::vector<std::string> notes;
+    try {
+      fd = open_serial_macos(port, baudrate, notes);
+    } catch (const std::runtime_error& e) {
+      throw std::runtime_error("cannot open " + port + ": " + e.what());
+    }
+    return notes;
+#else
+    if (!begin(baudrate, port.c_str())) throw std::runtime_error("cannot open " + port);
+    return reduce_serial_latency(port);
+#endif
+  }
   void close_port() {
     if (fd >= 0) ::close(fd);
     fd = -1;
@@ -74,11 +92,14 @@ FeetechBus::FeetechBus(const RobotConfig& config, const std::string& port)
     : impl_(std::make_unique<Impl>(config)) {
   impl_->serial = std::make_unique<SerialSdk>();
   impl_->sms = impl_->serial.get();
-  if (!impl_->serial->begin(config.baudrate, port.c_str())) {
+  std::vector<std::string> notes;
+  try {
+    notes = impl_->serial->open_port(config.baudrate, port);
+  } catch (const std::runtime_error&) {
     impl_->serial.reset();
-    throw std::runtime_error("cannot open " + port);
+    throw;
   }
-  for (const auto& line : reduce_serial_latency(port)) {
+  for (const auto& line : notes) {
     std::cerr << "sim2servo: " << port << ": " << line << "\n";
   }
   try {

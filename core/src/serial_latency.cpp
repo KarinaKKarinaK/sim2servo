@@ -10,6 +10,16 @@
 #include <cstring>
 #include <fstream>
 #include <system_error>
+#elif defined(__APPLE__)
+#include <IOKit/serial/ioss.h>
+#include <fcntl.h>
+#include <sys/ioctl.h>
+#include <termios.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <cstring>
+#include <stdexcept>
 #endif
 
 namespace sim2servo {
@@ -84,6 +94,44 @@ std::vector<std::string> reduce_serial_latency(const std::string& /*port*/,
   return {};
 }
 
+#endif
+
+#if defined(__APPLE__)
+int open_serial_macos(const std::string& port, int baudrate, std::vector<std::string>& notes) {
+  if (baudrate <= 0) throw std::runtime_error("bad baud rate " + std::to_string(baudrate));
+  const int fd = ::open(port.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
+  if (fd < 0) throw std::runtime_error(std::string("open: ") + std::strerror(errno));
+  const auto fail = [fd](const std::string& step) {
+    const std::string why = std::strerror(errno);
+    ::close(fd);
+    throw std::runtime_error(step + ": " + why);
+  };
+  termios tio{};
+  if (::tcgetattr(fd, &tio) != 0) fail("tcgetattr");
+  ::cfmakeraw(&tio);
+  tio.c_cflag &= ~static_cast<tcflag_t>(PARENB | CSTOPB | CSIZE);
+  tio.c_cflag |= CS8 | CREAD | CLOCAL;
+  // On macOS a termios speed is the baud rate itself, so a standard rate needs no table.
+  const bool standard = baudrate <= 230400;
+  const auto termios_rate = static_cast<speed_t>(standard ? baudrate : 9600);
+  if (::cfsetispeed(&tio, termios_rate) != 0 || ::cfsetospeed(&tio, termios_rate) != 0) {
+    fail("baud rate " + std::to_string(baudrate));
+  }
+  if (::tcsetattr(fd, TCSANOW, &tio) != 0) fail("tcsetattr");
+  if (!standard) {
+    auto speed = static_cast<speed_t>(baudrate);
+    if (::ioctl(fd, IOSSIOSPEED, &speed) != 0) {
+      fail("IOSSIOSPEED " + std::to_string(baudrate) + " baud");
+    }
+  }
+  unsigned long latency_us = 1000;  // NOLINT(google-runtime-int): the ioctl takes unsigned long
+  if (::ioctl(fd, IOSSDATALAT, &latency_us) == 0) {
+    notes.emplace_back("IOSSDATALAT set to 1 ms");
+  } else {
+    notes.push_back(std::string("cannot set IOSSDATALAT (") + std::strerror(errno) + ")");
+  }
+  return fd;
+}
 #endif
 
 }  // namespace sim2servo

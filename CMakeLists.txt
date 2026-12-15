@@ -31,6 +31,7 @@ include(cmake/Dependencies.cmake)
 add_subdirectory(core)
 
 if(SIM2SERVO_BUILD_TESTS)
+  add_subdirectory(examples/open_duck)
   enable_testing()
   add_subdirectory(tests)
 endif()

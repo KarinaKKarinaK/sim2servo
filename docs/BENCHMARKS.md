@@ -54,3 +54,31 @@ of the jitter below is the OS scheduler, not the loop. Numbers on an idle machin
 
 Not measured here: servo I/O, a slow CPU, real-time scheduling. The comparison that matters for
 sim2servo is on a Pi Zero 2W with servos on the bus; that is v0.2.
+
+## First runs on a real SO-101 (macOS, Feetech at 1 Mbaud)
+
+SO-101 follower and leader (STS3215 servos), USB serial adapter, MacBook (Apple M5), `FeetechBus` with
+`IOSSIOSPEED` at 1 Mbaud and 1 ms read latency, 2026-12-15.
+
+| Measurement | Value |
+|---|---|
+| Sync read of 3 servos, mean / max | 0.74 ms / 2.9 ms |
+| Sync write, mean / max | 0.03 ms / 0.2 ms |
+| `run --policy excite`, 6 joints at 50 Hz, 30 s: period mean / std / max | 20.0 / 1.9 / 27.1 ms, 0 overruns |
+| `probe` at 100 Hz, 349 ticks | 1 overrun |
+
+`sim2servo probe` (8 steps of 0.05 rad per joint, time from the step command to the first encoder
+movement past the noise threshold), ms, mean of 8:
+
+| Joint | Follower | Leader |
+|---|---|---|
+| shoulder_pan | 46 | 22 |
+| shoulder_lift | 39 | 58 |
+| elbow_flex | 68 | 33 |
+| wrist_flex | 60 | 20 |
+| wrist_roll | 51 | 16 |
+| gripper | 52 | 13 |
+
+The two arms of the same kit differ by 2 to 4 times on most joints, so a single delay value for
+"the SO-101" is not enough; `probe` measures it per arm. These delays include the servo firmware's
+acceleration ramp, so they are longer than the pure transport delay.

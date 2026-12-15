@@ -14,6 +14,10 @@ FetchContent_Declare(yaml-cpp
   URL_HASH SHA256=fbe74bbdcee21d656715688706da3c8becfd946d92cd44705cc6098bb23b3a16
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(yaml-cpp)
+# yaml-cpp 0.8.0 relies on <cstdint> arriving through other headers, which GCC 13 and newer no longer do.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  target_compile_options(yaml-cpp PRIVATE -include cstdint)
+endif()
 unset(CMAKE_POLICY_VERSION_MINIMUM)
 
 # ONNX Runtime: official prebuilt release.

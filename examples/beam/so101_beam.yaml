@@ -1,0 +1,25 @@
+# SO-101 with a beam in the gripper, on the official MuJoCo model with real meshes (docs/make_demo.py).
+# Same servos and policy section as robots/so101.yaml; the home pose holds the gripper level.
+# sim.model is written by so101_scene.py; Robot(..., model=...) picks the stock or calibrated copy.
+name: so101_beam
+rate_hz: 50
+
+bus:
+  baudrate: 1000000
+  ticks_per_rev: 4096
+
+sim:
+  model: ../../build/demo/stock.xml
+
+joints:
+  - {name: shoulder_pan,  id: 1, offset: 2048, sign: 1, min: -1.92, max: 1.92, home: 0.0}
+  - {name: shoulder_lift, id: 2, offset: 2048, sign: 1, min: -1.75, max: 1.75, home: -1.0}
+  - {name: elbow_flex,    id: 3, offset: 2048, sign: 1, min: -1.69, max: 1.69, home: 1.0}
+  - {name: wrist_flex,    id: 4, offset: 2048, sign: 1, min: -1.66, max: 1.66, home: 0.0}
+  - {name: wrist_roll,    id: 5, offset: 2048, sign: 1, min: -2.74, max: 2.84, home: 0.0}
+  - {name: gripper,       id: 6, offset: 2048, sign: 1, min: -0.17, max: 1.75, home: 0.0}
+
+policy:
+  inputs: [sensor:ball_pos, sensor:ball_vel, position:wrist_flex, velocity:wrist_flex]
+  outputs: [wrist_flex]
+  action_scale: 0.3

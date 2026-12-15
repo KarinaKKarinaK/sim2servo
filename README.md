@@ -113,7 +113,7 @@ Servo access for these robots exists; sim2servo builds on it rather than replaci
 What sim2servo adds: one loop shared by simulation and hardware, timestamps on every read and
 write, and a measured command-to-motion delay written back into the MuJoCo model with a
 randomization range. Whether this is faster than the Python runtimes on a Pi Zero 2W is not
-measured yet (v0.2).
+measured yet (v0.2). On a laptop in simulation it is not: see [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## License
 

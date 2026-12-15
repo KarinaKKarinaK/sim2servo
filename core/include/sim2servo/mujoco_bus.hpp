@@ -14,13 +14,17 @@ struct MujocoBusOptions {
   // Extra transport delay added to every write, in seconds, on top of any actuator delay in the
   // model. Used to test that probe recovers a known delay.
   double command_delay = 0.0;
+  // Wall-clock pacing. clock() then returns a steady clock whose sleep_until(t) first steps the
+  // physics forward by the same amount of time and then sleeps until t. Used to measure loop
+  // timing against the real clock (benchmarks/loop_bench.py) without hardware.
+  bool realtime = false;
 };
 
 // Bus backed by a MuJoCo model. Each configured joint needs a joint and an actuator of the same
 // name. The run starts from the keyframe "home" if the model has one, with the joints set to
-// their YAML home positions. Simulated time is the clock: sleep_until() steps the physics, so a run is deterministic and
-// faster than real time. Loop periods that are not a multiple of the physics timestep jitter by
-// up to one timestep.
+// their YAML home positions. By default simulated time is the clock: sleep_until() steps the
+// physics, so a run is deterministic and faster than real time. Loop periods that are not a
+// multiple of the physics timestep jitter by up to one timestep.
 class MujocoBus final : public Bus {
  public:
   MujocoBus(const RobotConfig& config, MujocoBusOptions options = {});

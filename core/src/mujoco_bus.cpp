@@ -20,6 +20,28 @@ struct MujocoBus::Impl {
     Impl& impl_;
   };
 
+  // Wall time. sleep_until(t) steps the physics to the matching sim time, then sleeps until t, so
+  // physics work happens in the time the loop would otherwise sleep.
+  class RealtimeClock final : public Clock {
+   public:
+    explicit RealtimeClock(Impl& impl) : impl_(impl) {}
+    [[nodiscard]] double now() const override { return wall_.now(); }
+    void sleep_until(double t) override {
+      if (!started_) {
+        sim_minus_wall_ = impl_.data->time - t;
+        started_ = true;
+      }
+      impl_.step_until(t + sim_minus_wall_);
+      wall_.sleep_until(t);
+    }
+
+   private:
+    Impl& impl_;
+    SteadyClock wall_;
+    double sim_minus_wall_ = 0.0;
+    bool started_ = false;
+  };
+
   struct Pending {
     double due;
     std::vector<double> goal;
@@ -33,7 +55,9 @@ struct MujocoBus::Impl {
   std::vector<int> sensor_adr;
   std::deque<Pending> pending;
   double command_delay = 0.0;
-  SimClock clock{*this};
+  SimClock sim_clock{*this};
+  RealtimeClock realtime_clock{*this};
+  bool realtime = false;
 
   Impl() = default;
   Impl(const Impl&) = delete;
@@ -69,6 +93,7 @@ MujocoBus::MujocoBus(const RobotConfig& config, MujocoBusOptions options)
   if (impl_->model == nullptr) throw std::runtime_error("MuJoCo: " + path + ": " + error.data());
   impl_->data = mj_makeData(impl_->model);
   impl_->command_delay = options.command_delay;
+  impl_->realtime = options.realtime;
   const mjModel* m = impl_->model;
   // Start from the keyframe "home" if there is one (sets non-actuated state, such as a ball).
   const int key = mj_name2id(m, mjOBJ_KEY, "home");
@@ -126,6 +151,9 @@ void MujocoBus::write(const std::vector<double>& goal) {
   }
 }
 
-Clock& MujocoBus::clock() { return impl_->clock; }
+Clock& MujocoBus::clock() {
+  if (impl_->realtime) return impl_->realtime_clock;
+  return impl_->sim_clock;
+}
 
 }  // namespace sim2servo

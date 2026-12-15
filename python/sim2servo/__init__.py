@@ -35,13 +35,13 @@ def robot_config_path(robot):
 class Robot:
     """A robot from its YAML file. With a port it drives Feetech servos, without one MuJoCo."""
 
-    def __init__(self, robot, port=None, model=None, command_delay=0.0):
+    def __init__(self, robot, port=None, model=None, command_delay=0.0, realtime=False):
         self.config = _core.load_config(str(robot_config_path(robot)))
         if model is not None:
             self.config.sim_model = str(Path(model).resolve())
         self.simulated = port is None
         if self.simulated:
-            self._robot = _core.Robot.sim(self.config, command_delay)
+            self._robot = _core.Robot.sim(self.config, command_delay, realtime)
         else:
             self._robot = _core.Robot.hardware(self.config, port)
 

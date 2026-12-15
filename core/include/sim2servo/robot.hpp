@@ -15,8 +15,9 @@ namespace sim2servo {
 // A robot config plus the bus and clock to drive it: simulated or real, same loop.
 class Robot {
  public:
-  // MuJoCo model from config.sim_model; command_delay adds a transport delay (seconds).
-  static Robot sim(RobotConfig config, double command_delay = 0.0);
+  // MuJoCo model from config.sim_model; command_delay adds a transport delay (seconds). With
+  // realtime the loop is paced by the wall clock instead of running as fast as possible.
+  static Robot sim(RobotConfig config, double command_delay = 0.0, bool realtime = false);
   // Feetech servos on a serial port, steady clock.
   static Robot hardware(RobotConfig config, const std::string& port);
 

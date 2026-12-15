@@ -21,6 +21,9 @@ The loop never reads the system clock. It takes a `Clock`:
 - MujocoBus's sim clock: `now()` is `mjData::time`, `sleep_until(t)` steps the physics until `t`.
   A simulated run is deterministic and faster than real time. Periods that are not a multiple of the
   physics timestep jitter by up to one timestep.
+- MujocoBus's realtime clock (`MujocoBusOptions::realtime`): `now()` is the steady clock,
+  `sleep_until(t)` steps the physics forward by the same amount of time and then sleeps until `t`.
+  Used to measure loop timing in simulation (docs/BENCHMARKS.md).
 - `ManualClock`: moves only when a test says so. The loop tests script read and compute durations
   with it.
 

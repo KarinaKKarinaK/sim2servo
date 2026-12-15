@@ -125,3 +125,21 @@ TEST_CASE("load_onnx_policy reports a missing file") {
   CHECK_THROWS_AS(sim2servo::load_onnx_policy("does_not_exist.onnx"), std::runtime_error);
 }
 #endif
+
+TEST_CASE("a realtime MujocoBus keeps sim time in step with the wall clock") {
+  sim2servo::RobotConfig config = so101();
+  sim2servo::MujocoBusOptions options;
+  options.realtime = true;
+  sim2servo::MujocoBus bus(config, options);
+  struct Hold final : sim2servo::Controller {
+    void update(double /*t*/, const sim2servo::Reading& r, std::vector<double>& goal) override {
+      goal.assign(r.position.size(), 0.0);
+    }
+  } hold;
+  const auto result =
+      sim2servo::run_loop(bus, bus.clock(), hold, config.joint_names(), {50.0, 0.4});
+  // Wall-clock timing on a shared CI runner: only check that pacing happened at all.
+  REQUIRE(result.timing.ticks >= 15);
+  CHECK(result.timing.period_mean == Approx(0.02).margin(0.005));
+  CHECK(result.log.t_write.back() == Approx(0.4).margin(0.1));
+}

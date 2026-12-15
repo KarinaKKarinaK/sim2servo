@@ -12,13 +12,14 @@
 
 namespace sim2servo {
 
-Robot Robot::sim(RobotConfig config, double command_delay) {
+Robot Robot::sim(RobotConfig config, double command_delay, bool realtime) {
 #ifdef SIM2SERVO_HAS_MUJOCO
   if (config.sim_model.empty()) throw std::invalid_argument("robot config has no sim.model");
   Robot robot;
   robot.config_ = std::make_unique<RobotConfig>(std::move(config));
   MujocoBusOptions options;
   options.command_delay = command_delay;
+  options.realtime = realtime;
   auto bus = std::make_unique<MujocoBus>(*robot.config_, options);
   robot.clock_ = &bus->clock();
   robot.bus_ = std::move(bus);
@@ -26,6 +27,7 @@ Robot Robot::sim(RobotConfig config, double command_delay) {
 #else
   (void)config;
   (void)command_delay;
+  (void)realtime;
   throw std::runtime_error("sim2servo was built without MuJoCo (SIM2SERVO_WITH_MUJOCO=OFF)");
 #endif
 }

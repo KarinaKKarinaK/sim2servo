@@ -60,6 +60,7 @@ NB_MODULE(_core, m) {
   nb::class_<sim2servo::LoopResult>(m, "RunResult")
       .def_prop_ro("timing", [](const sim2servo::LoopResult& r) { return timing_dict(r.timing); })
       .def_prop_ro("ticks", [](const sim2servo::LoopResult& r) { return r.log.size(); })
+      .def_prop_ro("t_read", [](const sim2servo::LoopResult& r) { return r.log.t_read; })
       .def("write_csv", [](const sim2servo::LoopResult& r, const std::string& path) {
         write_csv_file(r.log, path);
       }, "path"_a);
@@ -84,7 +85,8 @@ NB_MODULE(_core, m) {
       }, "path"_a);
 
   nb::class_<sim2servo::Robot>(m, "Robot")
-      .def_static("sim", &sim2servo::Robot::sim, "config"_a, "command_delay"_a = 0.0)
+      .def_static("sim", &sim2servo::Robot::sim, "config"_a, "command_delay"_a = 0.0,
+                  "realtime"_a = false)
       .def_static("hardware", &sim2servo::Robot::hardware, "config"_a, "port"_a)
       .def("run", [](sim2servo::Robot& robot, const std::string& policy_path, double rate_hz,
                      double duration_s) {

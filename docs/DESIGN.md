@@ -125,6 +125,30 @@ radians per second in the joint frame of the YAML; offset and sign conversion li
   missing reply or a bad checksum. Timing and bus electrical behavior are not covered.
   `SCSerial::end()` in the SDK never closes the port (it sets `fd` to -1 first), so FeetechBus
   closes it itself.
+- `DynamixelBus` wraps ROBOTIS' DynamixelSDK 4.1.0 (Apache-2.0, fetched at a pinned commit and
+  checksum) for Dynamixel X-series servos on Protocol 2.0. Addresses are from the X-series control
+  table: Drive Mode 10, Operating Mode 11, Torque Enable 64, Profile Acceleration 108, Profile
+  Velocity 112, Goal Position 116, Present Velocity 128, Present Position 132. Per tick: one
+  `GroupSyncRead` of 8 bytes from 128 (velocity and position, signed 32-bit) and one
+  `GroupSyncWrite` of goal positions, 4096 counts per turn, goals clamped to 0..4095. The sync read
+  request goes out through `GroupSyncRead::txPacket` and the replies are read one by one with
+  `readRx`, as `GroupSyncRead::rxPacket` does, so a timeout, bad CRC or servo error names the
+  servo. The SDK allocates a packet buffer per transfer. Timestamps come from the loop, as for
+  `FeetechBus`.
+  At connect it pings each servo, refuses operating modes other than 3 (position), 4 (extended
+  position) and 5 (current-based position), reads Drive Mode, Profile Acceleration and Profile
+  Velocity, and enables torque. It writes no EEPROM register; set the mode with Dynamixel Wizard
+  or LeRobot. The profile is how the firmware shapes each goal, the Dynamixel counterpart of the
+  STS acceleration ramp, so `Robot::hardware` prints one line per servo to stderr with the raw
+  values and, for a velocity-based profile, rad/s^2 (214.577 rev/min^2 per unit) and rad/s
+  (0.229 rev/min per unit); for a time-based profile (Drive Mode bit 2) the values are ms. Keep
+  that output with the run log. It is not in the CSV.
+  `tests/test_dynamixel.cpp` passes a fake `PortHandler` (the SDK's virtual port seam) that parses
+  each packet and answers from a register map. It checks the packets the SDK builds against the
+  Protocol 2.0 examples in the ROBOTIS e-manual (ping, read, write, sync read, sync write; CRC-16
+  computed independently), then the bus: connect, profile decoding, mode check, sync read decoding
+  (sign, extended position below 0), sync write encoding and clamping, and errors for a missing
+  reply, a bad CRC and a hardware error alert. Untested on hardware.
 
 ## Policy
 

@@ -56,7 +56,8 @@ class TestSo101Sim(unittest.TestCase):
                 self.assertLess(time.time(), deadline, "beam_policy_controller never became active")
                 rclpy.spin_once(node, timeout_sec=0.5)
 
-            samples.clear()
+            # Keep the samples from before activation: the policy may settle the ball
+            # before a slow runner reports the controller as active.
             end = time.time() + 4.0
             while time.time() < end:
                 rclpy.spin_once(node, timeout_sec=0.1)

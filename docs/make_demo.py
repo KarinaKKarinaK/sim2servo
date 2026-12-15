@@ -2,7 +2,7 @@
 
     python docs/make_demo.py [--so101 path/to/so101_new_calib.xml] [--values my_arm.toml] [--skip-train]
 
-Writes docs/beam.gif, docs/beam.mp4 (the two runs side by side) and docs/beam_results.png (ball
+Writes docs/beam_demo.gif, docs/beam_demo.mp4 (the two runs side by side) and docs/beam_results.png (ball
 position against time and the six-start summary).
 
 1. Builds the beam scene on the official SO-101 model (examples/beam/so101_scene.py, "stock") and
@@ -172,7 +172,7 @@ def main():
     xadr = model.jnt_qposadr[model.joint("ball").id]
     font = ImageFont.truetype("/System/Library/Fonts/SFNSMono.ttf", 13)
 
-    mp4 = ROOT / "docs/beam.mp4"
+    mp4 = ROOT / "docs/beam_demo.mp4"
     ffmpeg = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{2 * PW}x{PH}",
          "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-pix_fmt", "yuv420p",
@@ -195,7 +195,7 @@ def main():
             canvas.save(OUT / "middle_frame.png")
     ffmpeg.stdin.close()
     ffmpeg.wait()
-    gif = ROOT / "docs/beam.gif"
+    gif = ROOT / "docs/beam_demo.gif"
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp4), "-vf",
          "fps=15,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];"

@@ -17,7 +17,7 @@ actuator values go straight back into the simulator.
 
 </div>
 
-<p align="center"><img src="docs/beam.gif" width="960" alt="Two SO-101 arms in MuJoCo balancing a ball on a beam held in the gripper"></p>
+<p align="center"><img src="docs/beam_demo.gif" width="960" alt="Two SO-101 arms in MuJoCo balancing a ball on a beam held in the gripper"></p>
 <p align="center">Beam policies trained on stock (left) and ActuatorID-calibrated (right) actuator values, both run
 through the sim2servo loop on the calibrated model, which stands in for the real arm until the v0.1 hardware run.</p>
 <p align="center"><img src="docs/beam_results.png" width="760" alt="Ball position against time for both policies, and RMS ball error from six starts"></p>

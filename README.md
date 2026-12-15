@@ -66,6 +66,7 @@ flowchart LR
 | Command | What it does |
 |---|---|
 | `sim2servo run --robot so101 [--port P] --policy p.onnx` | Fixed-rate loop: read, run the ONNX policy, write. Logs `run.csv`. |
+| `sim2servo run --robot so101 --port P --policy excite` | No policy file: small multisine around home on every joint (`excite: {amplitude: 0.05}` in the YAML, rad). Logs `run.csv` for ActuatorID without sensors. |
 | `sim2servo calibrate --logs runs/ --out my_arm` | Fits the logs with ActuatorID (`pip install actuatorid`). |
 | `sim2servo export --from my_arm.toml --to mujoco --model so101.xml --out so101_cal.xml` | Writes a calibrated copy of the MuJoCo model. |
 | `sim2servo run --robot so101 --model so101_cal.xml --policy p.onnx` | The same loop on the calibrated sim. |
@@ -79,7 +80,7 @@ separately, so use it, not `probe`, for calibration. Details in [docs/DESIGN.md]
 
 | Servos | Bus | Robots | Platforms | Run on hardware |
 |---|---|---|---|---|
-| Feetech STS3215 (STS/SMS protocol) | `FeetechBus` | SO-101, LeKiwi, Open Duck Mini | Linux | not yet |
+| Feetech STS3215 (STS/SMS protocol) | `FeetechBus` | SO-101, LeKiwi, Open Duck Mini | Linux, macOS | not yet |
 | Dynamixel X-series (XL330, XL430, XM430), Protocol 2.0 | `DynamixelBus` | Koch v1.1, WidowX, OpenManipulator | Linux, macOS | not yet |
 | MuJoCo | `MujocoBus` | any robot with a model | Linux, macOS | n/a |
 
@@ -117,7 +118,7 @@ ctest --test-dir build --output-on-failure
 |---|---|---|
 | `SIM2SERVO_WITH_MUJOCO` | ON | |
 | `SIM2SERVO_WITH_ONNX` | ON | downloads a pinned ONNX Runtime |
-| `SIM2SERVO_WITH_FEETECH` | ON on Linux | Feetech's SDK uses Linux-only baud rates |
+| `SIM2SERVO_WITH_FEETECH` | ON | Linux and macOS; on macOS the port is opened without the SDK's Linux-only baud rates |
 | `SIM2SERVO_WITH_DYNAMIXEL` | ON | |
 
 Layout: `core/` C++ library, `python/` bindings and CLI, `ros2/` ROS 2 package, `robots/` YAML configs, `examples/beam/`
@@ -164,6 +165,9 @@ sim2servo builds on existing servo access rather than replacing it.
 
 - [FTServo_Linux](https://github.com/ftservo/FTServo_Linux) (MIT) and
   [DynamixelSDK](https://github.com/ROBOTIS-GIT/DynamixelSDK) (Apache-2.0): the vendor SDKs the buses wrap.
+  Both are built unmodified from pinned sources. On macOS, FTServo_Linux gets two compile definitions
+  (`B500000`, `B1000000`) so it compiles; FeetechBus opens the port itself there
+  ([docs/DESIGN.md](docs/DESIGN.md)).
 - [feetech_ros2_driver](https://github.com/ros-physical-ai/feetech_ros2_driver),
   [sts_hardware_interface](https://github.com/adityakamath/sts_hardware_interface) and
   [so101-ros2](https://so101-ros2.readthedocs.io): ros2_control for Feetech servos and the SO-101.

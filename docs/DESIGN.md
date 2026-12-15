@@ -133,7 +133,7 @@ radians per second in the joint frame of the YAML; offset and sign conversion li
   MuJoCo's actuator delay.
 - `FeetechBus` wraps Feetech's FTServo_Linux SDK (MIT, fetched at a pinned commit and checksum):
   one sync read of position and speed (4 bytes from address 56) and one sync write of goal positions
-  per tick. A failed read throws, which stops the run. Linux only, untested on hardware.
+  per tick. A failed read throws, which stops the run. Linux and macOS, untested on hardware.
   The SDK does all byte I/O through virtual methods (`writeSCS`, `readSCS`, `rFlushSCS`,
   `wFlushSCS`). A second constructor takes an SDK object by reference, so `tests/test_feetech.cpp`
   overrides those methods with fake servos and checks the real packets: ping and torque enable,
@@ -141,6 +141,15 @@ radians per second in the joint frame of the YAML; offset and sign conversion li
   missing reply or a bad checksum. Timing and bus electrical behavior are not covered.
   `SCSerial::end()` in the SDK never closes the port (it sets `fd` to -1 first), so FeetechBus
   closes it itself.
+  macOS: `SCSerial::begin` uses `B500000` and `B1000000`, which macOS termios does not have. The SDK
+  sources stay unpatched; cmake/Dependencies.cmake defines those two names to their numeric rate
+  for the SDK target only, so it compiles, and FeetechBus never calls `begin` on macOS. It opens the
+  port with `open_serial_macos` (core/src/serial_latency.cpp): raw 8N1 like the SDK, `tcsetattr`
+  at 9600, then `IOSSIOSPEED` for the real rate (1 Mbaud), as DynamixelSDK's `port_handler_mac`
+  does. Rates up to 230400 go through `tcsetattr` directly. The SDK then does its I/O on that fd
+  unchanged. On macOS `tests/test_feetech.cpp` also opens an `openpty` pair: raw 8N1 at 115200,
+  the `IOSSIOSPEED` failure named (a pseudo-terminal does not support it; a USB adapter does), and
+  a missing port. 1 Mbaud on a real adapter is untested.
 - `DynamixelBus` wraps ROBOTIS' DynamixelSDK 4.1.0 (Apache-2.0, fetched at a pinned commit and
   checksum) for Dynamixel X-series servos on Protocol 2.0. Addresses are from the X-series control
   table: Drive Mode 10, Operating Mode 11, Torque Enable 64, Profile Acceleration 108, Profile
@@ -187,6 +196,9 @@ logs each step to stderr (`reduce_serial_latency`, core/src/serial_latency.cpp):
   does). Drivers that do not support it, such as `cdc_acm` (`ttyACM*`), log "not supported"; that is
   expected. CH34x adapters (the Waveshare board for the SO-101) have no `latency_timer`.
 
+On macOS, FeetechBus asks the driver for 1 ms receive latency with `IOSSDATALAT` on the open port
+and logs whether it was accepted. DynamixelBus does not (DynamixelSDK opens the port).
+
 USB full-speed polls every 1 ms, so expect about 1 to 2 ms per transaction whatever the settings.
 Also check the servos' Return Delay Time register.
 
@@ -196,6 +208,14 @@ Also check the servos' Return Delay Time register.
 with fixed input `[1, n]` and output `[1, m]`. `PolicyController` builds the observation from the
 YAML inputs (`position:`, `velocity:`, `action:`, `sensor:`) and maps the action to goals:
 `home + action_scale * action`, clamped to the joint limits.
+
+`ExciteController` (`run --policy excite`) needs no policy file and no inputs. It is a controller,
+not an ONNX model, because a multisine needs time and an ONNX policy is stateless with no time
+input. Every joint gets `home` plus five sines (0.25, 0.6, 1.1, 1.7, 2.6 Hz) of amplitude
+`excite.amplitude / 5` (YAML, default 0.05 rad, at most 0.5), so the offset never exceeds
+`excite.amplitude`. Schroeder phases keep the peak down and a per-joint phase term keeps the joints
+from moving in lockstep. The amplitude fades in over 1 s, so the run starts at home, and goals are
+clamped to the limits. Use it to log a hardware run for ActuatorID without sensors.
 
 ## ROS 2 (ros2_control)
 

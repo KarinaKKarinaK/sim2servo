@@ -1,10 +1,22 @@
 # Open Duck Mini v2: 14 Feetech STS3215 servos (antennas not included).
-# UNVERIFIED: not run with sim2servo. Servo IDs and joint order are taken from
-# apirrone/Open_Duck_Mini_Runtime, mini_bdx_runtime/mini_bdx_runtime/rustypot_position_hwi.py,
-# which talks to the servos at 1 Mbaud. The 50 Hz rate is the control_freq default in
-# scripts/v2_rl_walk_mujoco.py of the same repo. Offsets and limits are placeholders.
-# The walking policy also reads an IMU, which sim2servo does not support yet, so there is no
-# policy section.
+#
+# Checked against upstream (verified in simulation only, not on hardware):
+# - Joint names, order, limits and home pose: apirrone/Open_Duck_Playground at
+#   b9be205ac64488c23504ca42e5ec790337adeec3, playground/open_duck_mini_v2/xmls/
+#   open_duck_mini_v2.xml (joint ranges, actuator order) and scene_flat_terrain.xml (keyframe
+#   "home" ctrl). The joint order is the actuator order, which is also the policy action order.
+# - Servo IDs and 1 Mbaud: apirrone/Open_Duck_Mini_Runtime at
+#   1d6ccf61859c3ff3f06a2d26e1456ad1404cdbce, mini_bdx_runtime/mini_bdx_runtime/
+#   rustypot_position_hwi.py.
+# - 50 Hz: ctrl_dt=0.02 in playground/open_duck_mini_v2/joystick.py (Playground commit above) and
+#   control_freq=50 in scripts/v2_rl_walk_mujoco.py (Runtime commit above).
+# Offsets and signs are placeholders: take them from your duck's duck_config.json before any
+# hardware run.
+#
+# The MuJoCo model is not in this repo (the Playground repo has no license). examples/open_duck/
+# fetch.py downloads it into .cache/open_duck/ for local use. The walking policy needs a custom
+# observation (IMU, command, action history, gait phase), so it runs through
+# examples/open_duck (open_duck_walk), not through the generic policy section.
 name: open_duck_mini_v2
 rate_hz: 50
 
@@ -12,18 +24,21 @@ bus:
   baudrate: 1000000
   ticks_per_rev: 4096
 
+sim:
+  model: ../.cache/open_duck/xmls/sim2servo_scene.xml
+
 joints:
-  - {name: left_hip_yaw,    id: 20, min: -1.57, max: 1.57}
-  - {name: left_hip_roll,   id: 21, min: -1.57, max: 1.57}
-  - {name: left_hip_pitch,  id: 22, min: -1.57, max: 1.57}
-  - {name: left_knee,       id: 23, min: -1.57, max: 1.57}
-  - {name: left_ankle,      id: 24, min: -1.57, max: 1.57}
-  - {name: neck_pitch,      id: 30, min: -1.57, max: 1.57}
-  - {name: head_pitch,      id: 31, min: -1.57, max: 1.57}
-  - {name: head_yaw,        id: 32, min: -1.57, max: 1.57}
-  - {name: head_roll,       id: 33, min: -1.57, max: 1.57}
-  - {name: right_hip_yaw,   id: 10, min: -1.57, max: 1.57}
-  - {name: right_hip_roll,  id: 11, min: -1.57, max: 1.57}
-  - {name: right_hip_pitch, id: 12, min: -1.57, max: 1.57}
-  - {name: right_knee,      id: 13, min: -1.57, max: 1.57}
-  - {name: right_ankle,     id: 14, min: -1.57, max: 1.57}
+  - {name: left_hip_yaw,    id: 20, min: -0.5236, max: 0.5236, home:  0.002}
+  - {name: left_hip_roll,   id: 21, min: -0.4363, max: 0.4363, home:  0.053}
+  - {name: left_hip_pitch,  id: 22, min: -1.2217, max: 0.5236, home: -0.63}
+  - {name: left_knee,       id: 23, min: -1.5708, max: 1.5708, home:  1.368}
+  - {name: left_ankle,      id: 24, min: -1.5708, max: 1.5708, home: -0.784}
+  - {name: neck_pitch,      id: 30, min: -0.3491, max: 1.1345, home:  0.0}
+  - {name: head_pitch,      id: 31, min: -0.7854, max: 0.7854, home:  0.0}
+  - {name: head_yaw,        id: 32, min: -2.7925, max: 2.7925, home:  0.0}
+  - {name: head_roll,       id: 33, min: -0.5236, max: 0.5236, home:  0.0}
+  - {name: right_hip_yaw,   id: 10, min: -0.5236, max: 0.5236, home: -0.003}
+  - {name: right_hip_roll,  id: 11, min: -0.4363, max: 0.4363, home: -0.065}
+  - {name: right_hip_pitch, id: 12, min: -0.5236, max: 1.2217, home:  0.635}
+  - {name: right_knee,      id: 13, min: -1.5708, max: 1.5708, home:  1.379}
+  - {name: right_ankle,     id: 14, min: -1.5708, max: 1.5708, home: -0.796}

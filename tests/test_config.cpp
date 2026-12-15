@@ -37,7 +37,11 @@ TEST_CASE("open_duck_mini_v2.yaml loads") {
   const auto c = sim2servo::load_config(kRobots / "open_duck_mini_v2.yaml");
   CHECK(c.joints.size() == 14);
   CHECK(c.joints.front().id == 20);
-  CHECK(c.sim_model.empty());
+  CHECK(c.joints[3].name == "left_knee");
+  CHECK(c.joints[3].home == 1.368);
+  CHECK(c.rate_hz == 50.0);
+  // Downloaded by examples/open_duck/fetch.py, not part of the repo.
+  CHECK(c.sim_model.filename() == "sim2servo_scene.xml");
 }
 
 TEST_CASE("koch_follower.yaml loads as a Dynamixel robot") {

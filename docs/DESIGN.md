@@ -1,0 +1,84 @@
+# Design
+
+Short technical notes for v0.0. Code: `core/`.
+
+## Loop
+
+`run_loop` (core/src/loop.cpp) runs on one thread: sleep until the deadline, read, compute, write,
+log. Deadlines are absolute, `t0 + k / rate`, so sleep errors do not accumulate. If a tick runs past
+the next deadline it counts as an overrun and the loop moves to the next free deadline instead of
+running late ticks back to back; a run with overruns has fewer ticks than `duration * rate`.
+
+The log and timing buffers are reserved before the loop starts. Nothing touches the disk inside the
+loop; the CSV is written after the run. Real-time scheduling (SCHED_FIFO, mlockall, CPU pinning) is
+not set up yet; it matters on the Pi Zero 2W and is part of the v0.2 timing work.
+
+## Clock
+
+The loop never reads the system clock. It takes a `Clock`:
+
+- `SteadyClock`: `std::chrono::steady_clock`, zero at start. Used on hardware.
+- MujocoBus's sim clock: `now()` is `mjData::time`, `sleep_until(t)` steps the physics until `t`.
+  A simulated run is deterministic and faster than real time. Periods that are not a multiple of the
+  physics timestep jitter by up to one timestep.
+- `ManualClock`: moves only when a test says so. The loop tests script read and compute durations
+  with it.
+
+## Timestamps
+
+Per tick the loop records `t_read` (midpoint of the read call) and `t_write` (when the write call
+returned), plus the duration of read, compute and write. For a Feetech sync read the servos sample
+their position while the request is on the bus, so the midpoint is a better estimate than either
+end. Its error is bounded by half the read duration, which `probe` reports.
+
+## Delay estimation
+
+`probe` holds all joints and steps one joint by +-amplitude several times. For each step:
+
+- t_command is the `t_write` of the tick that changed the goal.
+- The onset is the first time the measured position moves more than a threshold from where it was
+  at the command, linearly interpolated between samples (and from the command time if the previous
+  sample is before it).
+- The threshold defaults to max(3 x the position noise while holding, 1.5 encoder ticks).
+
+Reported: mean, std, min, max over steps. The randomization range is [min, max] widened by half a
+loop period on each side, because each onset is only known to within the sample spacing.
+
+Limits:
+
+- Onset measures dead time plus the time the actuator needs to move one threshold. With a stiff
+  position servo that is a few milliseconds; the sim tests measure about that much with no injected
+  delay and recover an injected 40 ms within 4 ms.
+- Resolution is the loop period. Probe at a higher rate than the policy runs (default 100 Hz).
+- Backlash, a joint at its limit, or a large load can hide the first motion.
+- `xcorr_delay` (cross-correlation of command and position differences) works on any `run` log,
+  but servo lag moves its peak, so it reads larger than the onset delay. It is a check, not the
+  number exported.
+
+## MuJoCo export
+
+`export_delay` loads the model with MuJoCo's spec API (`mj_parseXML`), sets `delay` and `nsample` on
+each actuator, adds `<numeric name="sim2servo_delay_range" data="min max"/>`, compiles to check the
+result, and saves with `mj_saveXML`. `nsample` is sized for the top of the range,
+`ceil(max / timestep) + 2`, so a trainer can change `model.actuator_delay` per episode within the
+range without recompiling. `examples/beam/train.py` does that when the range is present.
+
+`delay_snippet` gives the same values as text for models that are generated rather than edited.
+
+## Buses
+
+`Bus` has three methods: `num_joints`, `read(Reading&)`, `write(goal)`. Units are radians and
+radians per second in the joint frame of the YAML; offset and sign conversion live in `units.hpp`.
+
+- `MujocoBus` maps each YAML joint to a MuJoCo joint and actuator of the same name, starts from the
+  `home` keyframe if present, and can add a transport delay to writes for testing.
+- `FeetechBus` wraps Feetech's FTServo_Linux SDK (MIT, fetched at a pinned commit and checksum):
+  one sync read of position and speed (4 bytes from address 56) and one sync write of goal positions
+  per tick. A failed read throws, which stops the run. Linux only, untested on hardware.
+
+## Policy
+
+`Policy` maps a float observation to a float action. `OnnxPolicy` runs ONNX Runtime on one thread
+with fixed input `[1, n]` and output `[1, m]`. `PolicyController` builds the observation from the
+YAML inputs (`position:`, `velocity:`, `action:`, `sensor:`) and maps the action to goals:
+`home + action_scale * action`, clamped to the joint limits.

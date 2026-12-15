@@ -1,0 +1,121 @@
+# Third-party dependencies. Every download is pinned by version and SHA256.
+include(FetchContent)
+
+# yaml-cpp 0.8.0 declares cmake_minimum_required(3.4), which CMake 4 rejects without this.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_BUILD_CONTRIB OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_INSTALL OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_FORMAT_SOURCE OFF CACHE BOOL "" FORCE)
+set(YAML_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(yaml-cpp
+  URL https://github.com/jbeder/yaml-cpp/archive/refs/tags/0.8.0.tar.gz
+  URL_HASH SHA256=fbe74bbdcee21d656715688706da3c8becfd946d92cd44705cc6098bb23b3a16
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(yaml-cpp)
+unset(CMAKE_POLICY_VERSION_MINIMUM)
+
+# ONNX Runtime: official prebuilt release.
+if(SIM2SERVO_WITH_ONNX)
+  set(SIM2SERVO_ORT_VERSION 1.23.2)
+  if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+    set(_ort_platform osx-arm64)
+    set(_ort_sha b4d513ab2b26f088c66891dbbc1408166708773d7cc4163de7bdca0e9bbb7856)
+  elseif(APPLE)
+    set(_ort_platform osx-x86_64)
+    set(_ort_sha d10359e16347b57d9959f7e80a225a5b4a66ed7d7e007274a15cae86836485a6)
+  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+    set(_ort_platform linux-aarch64)
+    set(_ort_sha 7c63c73560ed76b1fac6cff8204ffe34fe180e70d6582b5332ec094810241e5c)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(_ort_platform linux-x64)
+    set(_ort_sha 1fa4dcaef22f6f7d5cd81b28c2800414350c10116f5fdd46a2160082551c5f9b)
+  else()
+    message(FATAL_ERROR "No ONNX Runtime binary configured for this platform; set SIM2SERVO_WITH_ONNX=OFF")
+  endif()
+  set(_ort_name onnxruntime-${_ort_platform}-${SIM2SERVO_ORT_VERSION})
+  FetchContent_Declare(onnxruntime
+    URL https://github.com/microsoft/onnxruntime/releases/download/v${SIM2SERVO_ORT_VERSION}/${_ort_name}.tgz
+    URL_HASH SHA256=${_ort_sha}
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  FetchContent_MakeAvailable(onnxruntime)
+  if(APPLE)
+    set(SIM2SERVO_ORT_LIBRARY ${onnxruntime_SOURCE_DIR}/lib/libonnxruntime.${SIM2SERVO_ORT_VERSION}.dylib)
+  else()
+    set(SIM2SERVO_ORT_LIBRARY ${onnxruntime_SOURCE_DIR}/lib/libonnxruntime.so.${SIM2SERVO_ORT_VERSION})
+  endif()
+  add_library(onnxruntime::onnxruntime SHARED IMPORTED GLOBAL)
+  set_target_properties(onnxruntime::onnxruntime PROPERTIES
+    IMPORTED_LOCATION ${SIM2SERVO_ORT_LIBRARY}
+    INTERFACE_INCLUDE_DIRECTORIES ${onnxruntime_SOURCE_DIR}/include)
+endif()
+
+# MuJoCo: the library and headers shipped in the `mujoco` Python wheel, or MUJOCO_DIR.
+if(SIM2SERVO_WITH_MUJOCO)
+  set(MUJOCO_DIR "" CACHE PATH "Directory with libmujoco and include/mujoco (default: the mujoco Python package)")
+  if(NOT MUJOCO_DIR)
+    find_package(Python 3.9 REQUIRED COMPONENTS Interpreter)
+    execute_process(
+      COMMAND ${Python_EXECUTABLE} -c "import mujoco, os; print(os.path.dirname(mujoco.__file__))"
+      OUTPUT_VARIABLE _mujoco_dir OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE _mujoco_rc)
+    if(NOT _mujoco_rc EQUAL 0)
+      message(FATAL_ERROR "MuJoCo not found. Run `pip install mujoco==4.1.0`, set MUJOCO_DIR, "
+                          "or configure with -DSIM2SERVO_WITH_MUJOCO=OFF.")
+    endif()
+    set(MUJOCO_DIR ${_mujoco_dir} CACHE PATH "" FORCE)
+  endif()
+  file(GLOB _mujoco_libs "${MUJOCO_DIR}/libmujoco.so.*" "${MUJOCO_DIR}/libmujoco.*.dylib")
+  if(NOT _mujoco_libs OR NOT EXISTS "${MUJOCO_DIR}/include/mujoco/mujoco.h")
+    message(FATAL_ERROR "No libmujoco and include/mujoco/mujoco.h in ${MUJOCO_DIR}")
+  endif()
+  list(GET _mujoco_libs 0 SIM2SERVO_MUJOCO_LIBRARY)
+  get_filename_component(SIM2SERVO_MUJOCO_LIBNAME ${SIM2SERVO_MUJOCO_LIBRARY} NAME)
+  message(STATUS "MuJoCo: ${SIM2SERVO_MUJOCO_LIBRARY}")
+  add_library(mujoco::mujoco SHARED IMPORTED GLOBAL)
+  set_target_properties(mujoco::mujoco PROPERTIES
+    IMPORTED_LOCATION ${SIM2SERVO_MUJOCO_LIBRARY}
+    INTERFACE_INCLUDE_DIRECTORIES ${MUJOCO_DIR}/include)
+endif()
+
+# The macOS wheel's libmujoco has the install name @rpath/mujoco.framework/..., a path that only
+# exists inside the framework build. Point executables and modules at the plain file instead.
+function(sim2servo_fix_mujoco_install_name target)
+  if(APPLE AND SIM2SERVO_WITH_MUJOCO)
+    execute_process(COMMAND otool -D ${SIM2SERVO_MUJOCO_LIBRARY} OUTPUT_VARIABLE _out)
+    string(REGEX MATCH "@rpath/[^\n]+" _install_name "${_out}")
+    if(_install_name AND NOT _install_name STREQUAL "@rpath/${SIM2SERVO_MUJOCO_LIBNAME}")
+      add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND install_name_tool -change ${_install_name} @rpath/${SIM2SERVO_MUJOCO_LIBNAME}
+                $<TARGET_FILE:${target}>
+        VERBATIM)
+    endif()
+  endif()
+endfunction()
+
+# Feetech FTServo_Linux SDK (MIT). Its own CMakeLists needs CMake 2.8, so build the sources here.
+if(SIM2SERVO_WITH_FEETECH)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(FATAL_ERROR "FTServo_Linux uses Linux-only termios baud rates; FeetechBus is Linux only")
+  endif()
+  FetchContent_Declare(ftservo
+    URL https://github.com/ftservo/FTServo_Linux/archive/06fd3356dbd7bccd886b5a70d7ae0fccc6c76d38.tar.gz
+    URL_HASH SHA256=97343b1180c5456e236cccc1b7047be99dbef34cd07cf8a458b1c1b56741b5be
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR no-cmake)
+  FetchContent_MakeAvailable(ftservo)
+  add_library(ftservo STATIC
+    ${ftservo_SOURCE_DIR}/src/SCS.cpp
+    ${ftservo_SOURCE_DIR}/src/SCSerial.cpp
+    ${ftservo_SOURCE_DIR}/src/SMS_STS.cpp)
+  target_include_directories(ftservo SYSTEM PUBLIC ${ftservo_SOURCE_DIR}/src)
+  target_compile_options(ftservo PRIVATE -w)
+endif()
+
+if(SIM2SERVO_BUILD_TESTS)
+  FetchContent_Declare(Catch2
+    URL https://github.com/catchorg/Catch2/archive/refs/tags/v3.7.1.tar.gz
+    URL_HASH SHA256=c991b247a1a0d7bb9c39aa35faf0fe9e19764213f28ffba3109388e62ee0269c
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  FetchContent_MakeAvailable(Catch2)
+endif()

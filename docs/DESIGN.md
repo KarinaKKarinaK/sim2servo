@@ -2,6 +2,10 @@
 
 Short technical notes for v0.0. Code: `core/`.
 
+sim2servo is the deployment side: one loop for sim and hardware, a log of every tick in
+ActuatorID's CSV format, and ActuatorID's fitted values loaded into the sim. Calibration (fitting
+gain, damping, friction, delay, acceleration limit) is ActuatorID's job, not sim2servo's.
+
 ## Loop
 
 `run_loop` (core/src/loop.cpp) runs on one thread: sleep until the deadline, read, compute, write,
@@ -34,9 +38,10 @@ returned), plus the duration of read, compute and write. For a Feetech sync read
 their position while the request is on the bus, so the midpoint is a better estimate than either
 end. Its error is bounded by half the read duration, which `probe` reports.
 
-## Delay estimation
+## Command-to-motion onset (probe)
 
-`probe` holds all joints and steps one joint by +-amplitude several times. For each step:
+`probe` is a quick timing check, not a calibration. It holds all joints and steps one joint by
++-amplitude several times. For each step:
 
 - t_command is the `t_write` of the tick that changed the goal.
 - The onset is the first time the measured position moves more than a threshold from where it was
@@ -44,19 +49,27 @@ end. Its error is bounded by half the read duration, which `probe` reports.
   sample is before it).
 - The threshold defaults to max(3 x the position noise while holding, 1.5 encoder ticks).
 
-Reported: mean, std, min, max over steps. The randomization range is [min, max] widened by half a
-loop period on each side, because each onset is only known to within the sample spacing.
+Reported: mean, std, min, max over steps, plus the loop period, jitter and overruns of the run.
+The probe TOML keeps these under `[delay]` and `[randomization]` for compatibility; they are onset
+times.
+
+Onset is not the actuator delay. It is dead time plus the time the actuator needs to move one
+threshold, and on a servo that limits its acceleration the second part dominates. On the real
+SO-101 motion starts 45 to 50 ms after a step, but the firmware ramps the goal at about 39 rad/s^2
+(the same with the Acceleration register at 0 or 254), and ActuatorID fits delays of 0 to 24 ms
+with that ramp modeled separately. Writing the onset into MuJoCo as `delay` would count the ramp
+twice in a sim that also models it, and put it in the wrong place in one that does not. For sim
+values, fit run logs with ActuatorID and use `export`.
 
 Limits:
 
-- Onset measures dead time plus the time the actuator needs to move one threshold. With a stiff
-  position servo that is a few milliseconds; the sim tests measure about that much with no injected
-  delay and recover an injected 40 ms within 4 ms.
+- In simulation, with a stiff position actuator and no acceleration limit, onset is close to the
+  dead time: the sim tests measure a few ms with no injected delay and recover an injected 40 ms
+  within 4 ms. On hardware it is not.
 - Resolution is the loop period. Probe at a higher rate than the policy runs (default 100 Hz).
 - Backlash, a joint at its limit, or a large load can hide the first motion.
 - `xcorr_delay` (cross-correlation of command and position differences) works on any `run` log,
-  but servo lag moves its peak, so it reads larger than the onset delay. It is a check, not the
-  number exported.
+  but servo lag moves its peak, so it reads larger than the onset. It is a check only.
 
 ## MuJoCo export
 

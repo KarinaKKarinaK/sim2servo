@@ -1,6 +1,7 @@
 # sim2servo
 
-Run MuJoCo-trained policies on Feetech servo robots, and feed the real delay back into the sim.
+One control loop for MuJoCo and Feetech servo robots: it logs every tick for ActuatorID and runs
+the sim with ActuatorID's calibrated actuators.
 
 ![Beam policy balancing a ball in MuJoCo](docs/beam.gif)
 
@@ -8,9 +9,11 @@ The beam policy in simulation (MuJoCo, 50 Hz); the ball gets a push halfway thro
 video comes with v0.1.
 
 ```bash
-sim2servo probe  --robot so101 --port /dev/ttyACM0   # measure loop timing + command-to-motion delay
-sim2servo export --from probe.toml --to mujoco        # write the delay settings into the MuJoCo model
-sim2servo run    --robot so101 --policy beam.onnx     # run the policy at a fixed rate, log everything
+sim2servo run    --robot so101 --port /dev/ttyACM0 --policy beam.onnx   # fixed-rate loop, logs run.csv
+actuatorid-calibrate run1.csv run2.csv run3.csv --out my_arm            # ActuatorID fits the servos
+sim2servo export --from my_arm.toml --to mujoco --model so101.xml --out so101_cal.xml
+sim2servo run    --robot so101 --model so101_cal.xml --policy beam.onnx # same loop, calibrated sim
+sim2servo probe  --robot so101 --port /dev/ttyACM0   # quick timing check: period, jitter, onset
 ```
 
 ```python
@@ -22,30 +25,35 @@ Leave out `--port` (or `port=`) and the same commands run against the robot's Mu
 
 ## Status
 
-v0.0, pre-hardware. Nothing has been run on a real robot yet. What works today, in simulation and
-in CI: the fixed-rate loop, `MujocoBus`, ONNX policies, `probe`, `export`, and the beam example.
+v0.0, pre-hardware. sim2servo itself has not run on a real robot yet. What works today, in
+simulation and in CI: the fixed-rate loop, `MujocoBus`, ONNX policies, `probe`, `export`, and the
+beam example.
 `FeetechBus` compiles on Linux against Feetech's SDK and is tested against fake servos at the
 packet level, but not on real servos.
 
 ## What it does
 
-sim2servo is a small C++17 runtime with Python bindings for robots built from Feetech STS3215
-servos (SO-101, LeKiwi, Open Duck Mini).
+sim2servo is the deployment side of a sim-to-real setup for robots built from Feetech STS3215
+servos (SO-101, LeKiwi, Open Duck Mini): a small C++17 runtime with Python bindings.
+[ActuatorID.jl](https://github.com/KarinaKKarinaK/ActuatorID.jl) is the calibration side.
 
 - **One loop for sim and real.** `FeetechBus` (serial servos) and `MujocoBus` (simulation) share one
   `Bus` interface. The loop reads, runs the policy, and writes at a fixed rate, and timestamps
   every read and write.
-- **probe** steps one joint and measures loop period, jitter, overruns and the delay from each
-  command write to the first detected motion.
-- **export** writes that delay into the MuJoCo model (actuator `delay` and `nsample`) plus a
-  randomization range (`<numeric name="sim2servo_delay_range">`), so training sees the delay the
-  robot has.
-- **run** logs a CSV with `t`, `command_<joint>` and `angle_<joint>` columns, the format
-  [ActuatorID.jl](https://github.com/KarinaKKarinaK/ActuatorID.jl) fits.
+- **run** logs every tick as a CSV with `t`, `command_<joint>` and `angle_<joint>` columns, the
+  format ActuatorID fits.
+- **export** reads ActuatorID's fitted values (`my_arm.toml`) and writes a calibrated copy of the
+  MuJoCo model, with the same mapping ActuatorID's own export uses. `run --model` and
+  `Robot(..., model=...)` then run the sim on it.
+- **probe** is a quick timing check: it steps one joint and reports loop period, jitter, overruns
+  and the time from each command write to the first detected motion (onset). Onset is not the
+  actuator delay: on the SO-101 motion starts 45 to 50 ms after a step, but most of that is the
+  servo firmware's acceleration ramp (about 39 rad/s^2), not dead time. ActuatorID fits the delay
+  and the acceleration limit separately (fitted delays 0 to 24 ms); use it for calibration.
 - **A robot is one YAML file**: servo IDs, offsets, limits, policy inputs and outputs, rate.
   See [robots/so101.yaml](robots/so101.yaml).
 
-Design notes (timing, clocks, timestamps, delay estimation and its limits):
+Design notes (timing, clocks, timestamps, what probe measures and its limits, export mapping):
 [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Install
@@ -84,19 +92,20 @@ sim2servo run --robot so101 --policy examples/beam/beam.onnx --duration 10
 
 | Version | Scope | Target |
 |---|---|---|
-| v0.0 | Skeleton, MujocoBus, ONNX loop in sim, CI | Dec 2026 / Jan 2027 |
-| v0.1 | FeetechBus on hardware, probe + export on a real SO-101 follower, beam trials | Apr 2027 |
-| v0.2 | Open Duck Mini config; stock Python runtime vs sim2servo timing on a Pi Zero 2W | Jun 2027 |
+| v0.0 | Skeleton, MujocoBus, ONNX loop in sim, CI, export of ActuatorID values | Dec 2026 / Jan 2027 |
+| v0.1 | FeetechBus on a real SO-101 follower: run logs fitted by ActuatorID, calibrated sim, beam trials | Apr 2027 |
+| v0.2 | Pi Zero 2W timing, sim2servo vs a Python loop with absolute deadlines, servos on the bus; decides whether the C++ loop has a performance case. Open Duck Mini config | Jun 2027 |
 | v0.3 | ROS 2 package (ros2_control hardware interface + policy controller) | Summer 2027 |
 
-Success test: someone else plugs in their SO-101 and gets a calibrated MuJoCo model within
-10 minutes.
+Success test: someone else plugs in their SO-101, records logs with `run`, fits them with
+ActuatorID, and runs their policy on the calibrated sim within 10 minutes.
 
 ## Relation to ActuatorID.jl
 
-[ActuatorID.jl](https://github.com/KarinaKKarinaK/ActuatorID.jl) fits actuator models (gains,
-friction, delay) offline from logs. sim2servo is the deployment side: it runs on the robot,
-measures timing and delay, and writes logs ActuatorID.jl reads. No Julia needed here.
+[ActuatorID.jl](https://github.com/KarinaKKarinaK/ActuatorID.jl) fits actuator models (gain,
+damping, friction, armature, delay, acceleration limit) offline from logs. sim2servo runs the
+loop, writes the logs ActuatorID reads, and loads ActuatorID's values into the sim. `export` needs
+no Julia; fitting does.
 
 ## Related work
 
@@ -115,9 +124,11 @@ Servo access for these robots exists; sim2servo builds on it rather than replaci
   runtime for Open Duck Mini; servos through `rustypot` at 1 Mbaud, ONNX policy at 50 Hz.
 
 What sim2servo adds: one loop shared by simulation and hardware, timestamps on every read and
-write, and a measured command-to-motion delay written back into the MuJoCo model with a
-randomization range. Whether this is faster than the Python runtimes on a Pi Zero 2W is not
-measured yet (v0.2). On a laptop in simulation it is not: see [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+write, logs in ActuatorID's format, and ActuatorID's calibrated values loaded into the sim side.
+
+Performance: on a laptop in simulation, a Python loop with absolute deadlines keeps time as well
+as the C++ loop ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)). Whether C++ helps on a Pi Zero 2W with
+servos on the bus is not measured yet (v0.2); until then there is no performance claim.
 
 ## License
 

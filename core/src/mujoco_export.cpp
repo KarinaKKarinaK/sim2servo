@@ -24,8 +24,8 @@ void export_delay(const std::filesystem::path& model_in, const std::filesystem::
     throw std::invalid_argument("export_delay: need 0 <= range_min <= range_max and delay >= 0");
   }
   std::array<char, 1024> error{};
-  std::unique_ptr<mjSpec, SpecDeleter> s(
-      mj_parseXML(model_in.string().c_str(), nullptr, error.data(), static_cast<int>(error.size())));
+  std::unique_ptr<mjSpec, SpecDeleter> s(mj_parseXML(model_in.string().c_str(), nullptr,
+                                                     error.data(), static_cast<int>(error.size())));
   if (!s) throw std::runtime_error("MuJoCo: " + std::string(error.data()));
 
   const int nsample = history_samples(std::max(spec.delay, spec.range_max), s->option.timestep);
@@ -54,7 +54,8 @@ void export_delay(const std::filesystem::path& model_in, const std::filesystem::
   numeric->size = 2;
 
   mjModel* compiled = mj_compile(s.get(), nullptr);
-  if (compiled == nullptr) throw std::runtime_error("MuJoCo: " + std::string(mjs_getError(s.get())));
+  if (compiled == nullptr)
+    throw std::runtime_error("MuJoCo: " + std::string(mjs_getError(s.get())));
   mj_deleteModel(compiled);
   if (mj_saveXML(s.get(), model_out.string().c_str(), error.data(),
                  static_cast<int>(error.size())) != 0) {

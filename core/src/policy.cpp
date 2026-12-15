@@ -59,7 +59,8 @@ void PolicyController::update(double /*t*/, const Reading& reading, std::vector<
   for (std::size_t j = 0; j < config_.joints.size(); ++j) goal[j] = config_.joints[j].home;
   for (std::size_t i = 0; i < outputs_.size(); ++i) {
     const JointConfig& joint = config_.joints[outputs_[i]];
-    const double target = joint.home + config_.policy.action_scale * static_cast<double>(action_[i]);
+    const double target =
+        joint.home + config_.policy.action_scale * static_cast<double>(action_[i]);
     goal[outputs_[i]] = std::clamp(target, joint.min, joint.max);
   }
   last_goal_ = goal;

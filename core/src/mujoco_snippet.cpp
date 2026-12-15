@@ -14,7 +14,8 @@ int history_samples(double max_delay, double timestep) {
 std::string delay_snippet(const DelayExport& spec, double timestep) {
   const int nsample = history_samples(std::max(spec.delay, spec.range_max), timestep);
   std::ostringstream out;
-  out << "<!-- sim2servo: measured command-to-motion delay. Add the attributes to each actuator. -->\n";
+  out << "<!-- sim2servo: measured command-to-motion delay. Add the attributes to each actuator. "
+         "-->\n";
   out << "<!-- delay=\"" << spec.delay << "\" nsample=\"" << nsample << "\" -->\n";
   out << "<custom>\n";
   out << "  <numeric name=\"sim2servo_delay_range\" data=\"" << spec.range_min << ' '

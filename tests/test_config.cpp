@@ -1,6 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
-
 #include <filesystem>
 #include <stdexcept>
 
@@ -63,6 +62,7 @@ TEST_CASE("invalid configs name the problem") {
   fails_with("name: x\njoints: [{name: a, id: one}]", "bad value for 'id'");
   fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {outputs: [b]}", "output 'b'");
   fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {inputs: [torque:a]}", "input kind");
-  fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {inputs: [position:b]}", "unknown joint");
+  fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {inputs: [position:b]}",
+             "unknown joint");
   fails_with("name: [unclosed", "invalid YAML");
 }

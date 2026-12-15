@@ -7,8 +7,8 @@
 namespace sim2servo {
 
 struct DelayExport {
-  double delay = 0.0;       // nominal delay written to each actuator, seconds
-  double range_min = 0.0;   // randomization range, stored as custom numeric sim2servo_delay_range
+  double delay = 0.0;      // nominal delay written to each actuator, seconds
+  double range_min = 0.0;  // randomization range, stored as custom numeric sim2servo_delay_range
   double range_max = 0.0;
   std::vector<std::string> actuators;  // empty: all actuators
 };

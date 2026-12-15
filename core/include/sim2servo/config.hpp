@@ -9,12 +9,12 @@ namespace sim2servo {
 
 struct JointConfig {
   std::string name;
-  int id = 0;              // servo ID on the bus
-  int offset = 2048;       // encoder ticks at the joint's zero
-  int sign = 1;            // +1 or -1, servo direction relative to the model joint
-  double min = -3.14159;   // limits in radians, applied to every goal
+  int id = 0;             // servo ID on the bus
+  int offset = 2048;      // encoder ticks at the joint's zero
+  int sign = 1;           // +1 or -1, servo direction relative to the model joint
+  double min = -3.14159;  // limits in radians, applied to every goal
   double max = 3.14159;
-  double home = 0.0;       // start pose in radians
+  double home = 0.0;  // start pose in radians
 };
 
 // Policy observation and action layout.

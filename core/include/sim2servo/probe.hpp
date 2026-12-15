@@ -12,12 +12,12 @@
 namespace sim2servo {
 
 struct ProbeOptions {
-  std::string joint;        // empty: the first policy output, or the first joint
-  double amplitude = 0.1;   // radians, steps alternate +amplitude and -amplitude around the start
+  std::string joint;       // empty: the first policy output, or the first joint
+  double amplitude = 0.1;  // radians, steps alternate +amplitude and -amplitude around the start
   int steps = 6;
-  double hold_s = 1.0;      // time before the first step and between steps
+  double hold_s = 1.0;  // time before the first step and between steps
   double rate_hz = 100.0;
-  double threshold = 0.0;   // radians; 0 picks max(3 x noise std, 1.5 encoder ticks)
+  double threshold = 0.0;  // radians; 0 picks max(3 x noise std, 1.5 encoder ticks)
 };
 
 struct ProbeResult {

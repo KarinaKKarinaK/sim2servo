@@ -79,7 +79,8 @@ RobotConfig parse_config(const std::string& yaml, const std::filesystem::path& b
   }
 
   const YAML::Node joints = root["joints"];
-  if (!joints || !joints.IsSequence() || joints.size() == 0) fail("'joints' must be a non-empty list");
+  if (!joints || !joints.IsSequence() || joints.size() == 0)
+    fail("'joints' must be a non-empty list");
   for (const auto& node : joints) {
     JointConfig j;
     j.name = require<std::string>(node, "name");
@@ -114,7 +115,8 @@ RobotConfig parse_config(const std::string& yaml, const std::filesystem::path& b
     for (const auto& in : config.policy.inputs) {
       const auto colon = in.find(':');
       const std::string kind = in.substr(0, colon);
-      if (colon == std::string::npos || colon + 1 == in.size()) fail("bad policy input '" + in + "'");
+      if (colon == std::string::npos || colon + 1 == in.size())
+        fail("bad policy input '" + in + "'");
       if (kind == "position" || kind == "velocity" || kind == "action") {
         try {
           (void)config.joint_index(in.substr(colon + 1));

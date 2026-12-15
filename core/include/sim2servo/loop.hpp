@@ -35,9 +35,9 @@ struct Log {
 
 struct TimingStats {
   std::size_t ticks = 0;
-  std::size_t overruns = 0;   // ticks whose work ran past the next deadline
-  double period_mean = 0.0;   // seconds between consecutive tick starts
-  double period_std = 0.0;    // jitter
+  std::size_t overruns = 0;  // ticks whose work ran past the next deadline
+  double period_mean = 0.0;  // seconds between consecutive tick starts
+  double period_std = 0.0;   // jitter
   double period_min = 0.0;
   double period_max = 0.0;
   double read_mean = 0.0;
@@ -55,8 +55,8 @@ struct LoopResult {
 
 // Runs read, update, write at a fixed rate on one thread. Deadlines are absolute (k / rate), so
 // timing errors do not accumulate. After an overrun the loop skips to the next free deadline
-// instead of running late ticks back to back, so a run with overruns has fewer ticks. The log is preallocated; nothing is written to disk
-// inside the loop.
+// instead of running late ticks back to back, so a run with overruns has fewer ticks. The log is
+// preallocated; nothing is written to disk inside the loop.
 LoopResult run_loop(Bus& bus, Clock& clock, Controller& controller,
                     const std::vector<std::string>& joint_names, const LoopOptions& options);
 

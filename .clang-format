@@ -4,3 +4,4 @@ IndentWidth: 2
 DerivePointerAlignment: false
 PointerAlignment: Left
 IncludeBlocks: Regroup
+AllowShortCaseLabelsOnASingleLine: true

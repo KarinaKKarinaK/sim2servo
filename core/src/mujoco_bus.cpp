@@ -117,7 +117,8 @@ MujocoBus::MujocoBus(const RobotConfig& config, MujocoBusOptions options)
   for (const std::string& name : config.sensor_names()) {
     const int sensor = mj_name2id(m, mjOBJ_SENSOR, name.c_str());
     if (sensor < 0) throw std::runtime_error("MuJoCo model has no sensor '" + name + "'");
-    if (m->sensor_dim[sensor] != 1) throw std::runtime_error("sensor '" + name + "' must be scalar");
+    if (m->sensor_dim[sensor] != 1)
+      throw std::runtime_error("sensor '" + name + "' must be scalar");
     impl_->sensor_adr.push_back(m->sensor_adr[sensor]);
   }
   mj_forward(impl_->model, impl_->data);

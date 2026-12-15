@@ -1,8 +1,8 @@
-#include <catch2/catch_approx.hpp>
-#include <catch2/catch_test_macros.hpp>
 #include <mujoco/mujoco.h>
 
 #include <array>
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <filesystem>
 #include <sstream>
@@ -113,8 +113,8 @@ TEST_CASE("the trained beam policy balances the ball through the C++ loop") {
   CHECK(recorder.ball.front() == Approx(0.08));  // keyframe start
   double worst = 0.0;
   for (const double x : recorder.ball) worst = std::max(worst, std::abs(x));
-  CHECK(worst < 0.13);                            // never reached the beam end
-  CHECK(std::abs(recorder.ball.back()) < 0.02);   // settled near the center
+  CHECK(worst < 0.13);                           // never reached the beam end
+  CHECK(std::abs(recorder.ball.back()) < 0.02);  // settled near the center
 
   std::ostringstream csv;
   sim2servo::write_csv(result.log, csv);

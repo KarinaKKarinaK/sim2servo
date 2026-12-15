@@ -58,7 +58,7 @@ TEST_CASE("loop runs at the requested rate and logs every tick") {
   CHECK(result.timing.period_mean == Approx(0.01));
   CHECK(result.timing.period_std == Approx(0.0).margin(1e-12));
   CHECK(result.timing.read_mean == Approx(0.001));
-  CHECK(result.log.t_read[10] == Approx(0.1005));   // midpoint of the read
+  CHECK(result.log.t_read[10] == Approx(0.1005));  // midpoint of the read
   CHECK(result.log.t_write[10] == Approx(0.101));
   CHECK(result.log.goal_at(10, 1) == Approx(1.1));
   CHECK(result.log.position_at(10, 1) == Approx(1.0));  // read before the write

@@ -54,16 +54,20 @@ NB_MODULE(_core, m) {
           "sim_model", [](const sim2servo::RobotConfig& c) { return c.sim_model.string(); },
           [](sim2servo::RobotConfig& c, const std::string& p) { c.sim_model = p; })
       .def_prop_ro("joint_names", &sim2servo::RobotConfig::joint_names);
-  m.def("load_config", [](const std::string& path) { return sim2servo::load_config(path); },
-        "path"_a);
+  m.def(
+      "load_config", [](const std::string& path) { return sim2servo::load_config(path); },
+      "path"_a);
 
   nb::class_<sim2servo::LoopResult>(m, "RunResult")
       .def_prop_ro("timing", [](const sim2servo::LoopResult& r) { return timing_dict(r.timing); })
       .def_prop_ro("ticks", [](const sim2servo::LoopResult& r) { return r.log.size(); })
       .def_prop_ro("t_read", [](const sim2servo::LoopResult& r) { return r.log.t_read; })
-      .def("write_csv", [](const sim2servo::LoopResult& r, const std::string& path) {
-        write_csv_file(r.log, path);
-      }, "path"_a);
+      .def(
+          "write_csv",
+          [](const sim2servo::LoopResult& r, const std::string& path) {
+            write_csv_file(r.log, path);
+          },
+          "path"_a);
 
   nb::class_<sim2servo::ProbeResult>(m, "ProbeResult")
       .def_ro("joint", &sim2servo::ProbeResult::joint)
@@ -74,51 +78,68 @@ NB_MODULE(_core, m) {
       .def_prop_ro("samples", [](const sim2servo::ProbeResult& r) { return r.delay.samples; })
       .def_ro("range_min", &sim2servo::ProbeResult::range_min)
       .def_ro("range_max", &sim2servo::ProbeResult::range_max)
-      .def_prop_ro("timing", [](const sim2servo::ProbeResult& r) { return timing_dict(r.run.timing); })
-      .def("to_toml", [](const sim2servo::ProbeResult& r) {
-        std::ostringstream out;
-        sim2servo::write_probe_toml(r, out);
-        return out.str();
-      })
-      .def("write_csv", [](const sim2servo::ProbeResult& r, const std::string& path) {
-        write_csv_file(r.run.log, path);
-      }, "path"_a);
+      .def_prop_ro("timing",
+                   [](const sim2servo::ProbeResult& r) { return timing_dict(r.run.timing); })
+      .def("to_toml",
+           [](const sim2servo::ProbeResult& r) {
+             std::ostringstream out;
+             sim2servo::write_probe_toml(r, out);
+             return out.str();
+           })
+      .def(
+          "write_csv",
+          [](const sim2servo::ProbeResult& r, const std::string& path) {
+            write_csv_file(r.run.log, path);
+          },
+          "path"_a);
 
   nb::class_<sim2servo::Robot>(m, "Robot")
       .def_static("sim", &sim2servo::Robot::sim, "config"_a, "command_delay"_a = 0.0,
                   "realtime"_a = false)
       .def_static("hardware", &sim2servo::Robot::hardware, "config"_a, "port"_a)
-      .def("run", [](sim2servo::Robot& robot, const std::string& policy_path, double rate_hz,
-                     double duration_s) {
-        auto policy = sim2servo::load_onnx_policy(policy_path);
-        nb::gil_scoped_release release;
-        return robot.run(*policy, rate_hz, duration_s);
-      }, "policy"_a, "rate_hz"_a, "duration_s"_a)
-      .def("probe", [](sim2servo::Robot& robot, const std::string& joint, double amplitude,
-                       int steps, double hold_s, double rate_hz) {
-        sim2servo::ProbeOptions options;
-        options.joint = joint;
-        options.amplitude = amplitude;
-        options.steps = steps;
-        options.hold_s = hold_s;
-        options.rate_hz = rate_hz;
-        nb::gil_scoped_release release;
-        return robot.probe(options);
-      }, "joint"_a, "amplitude"_a, "steps"_a, "hold_s"_a, "rate_hz"_a);
+      .def(
+          "run",
+          [](sim2servo::Robot& robot, const std::string& policy_path, double rate_hz,
+             double duration_s) {
+            auto policy = sim2servo::load_onnx_policy(policy_path);
+            nb::gil_scoped_release release;
+            return robot.run(*policy, rate_hz, duration_s);
+          },
+          "policy"_a, "rate_hz"_a, "duration_s"_a)
+      .def(
+          "probe",
+          [](sim2servo::Robot& robot, const std::string& joint, double amplitude, int steps,
+             double hold_s, double rate_hz) {
+            sim2servo::ProbeOptions options;
+            options.joint = joint;
+            options.amplitude = amplitude;
+            options.steps = steps;
+            options.hold_s = hold_s;
+            options.rate_hz = rate_hz;
+            nb::gil_scoped_release release;
+            return robot.probe(options);
+          },
+          "joint"_a, "amplitude"_a, "steps"_a, "hold_s"_a, "rate_hz"_a);
 
-  m.def("export_delay", [](const std::string& model_in, const std::string& model_out,
-                           double delay, double range_min, double range_max) {
-    sim2servo::DelayExport spec{delay, range_min, range_max, {}};
+  m.def(
+      "export_delay",
+      [](const std::string& model_in, const std::string& model_out, double delay, double range_min,
+         double range_max) {
+        sim2servo::DelayExport spec{delay, range_min, range_max, {}};
 #ifdef SIM2SERVO_HAS_MUJOCO
-    sim2servo::export_delay(model_in, model_out, spec);
+        sim2servo::export_delay(model_in, model_out, spec);
 #else
-    (void)model_in;
-    (void)model_out;
-    (void)spec;
-    throw std::runtime_error("sim2servo was built without MuJoCo");
+        (void)model_in;
+        (void)model_out;
+        (void)spec;
+        throw std::runtime_error("sim2servo was built without MuJoCo");
 #endif
-  }, "model_in"_a, "model_out"_a, "delay"_a, "range_min"_a, "range_max"_a);
-  m.def("delay_snippet", [](double delay, double range_min, double range_max, double timestep) {
-    return sim2servo::delay_snippet({delay, range_min, range_max, {}}, timestep);
-  }, "delay"_a, "range_min"_a, "range_max"_a, "timestep"_a = 0.002);
+      },
+      "model_in"_a, "model_out"_a, "delay"_a, "range_min"_a, "range_max"_a);
+  m.def(
+      "delay_snippet",
+      [](double delay, double range_min, double range_max, double timestep) {
+        return sim2servo::delay_snippet({delay, range_min, range_max, {}}, timestep);
+      },
+      "delay"_a, "range_min"_a, "range_max"_a, "timestep"_a = 0.002);
 }

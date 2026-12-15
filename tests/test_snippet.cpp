@@ -18,5 +18,6 @@ TEST_CASE("delay_snippet holds the delay, nsample and range") {
   spec.range_max = 0.04;
   const std::string text = sim2servo::delay_snippet(spec, 0.002);
   CHECK_THAT(text, ContainsSubstring("delay=\"0.03\" nsample=\"22\""));
-  CHECK_THAT(text, ContainsSubstring("<numeric name=\"sim2servo_delay_range\" data=\"0.02 0.04\"/>"));
+  CHECK_THAT(text,
+             ContainsSubstring("<numeric name=\"sim2servo_delay_range\" data=\"0.02 0.04\"/>"));
 }

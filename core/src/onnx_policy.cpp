@@ -48,8 +48,8 @@ class OnnxPolicy final : public Policy {
     const std::array<int64_t, 2> in_shape{1, static_cast<int64_t>(input_size_)};
     const std::array<int64_t, 2> out_shape{1, static_cast<int64_t>(output_size_)};
     // ONNX Runtime does not write to inputs; the cast only satisfies the C API signature.
-    auto input = Ort::Value::CreateTensor<float>(memory_, const_cast<float*>(obs.data()), obs.size(),
-                                                 in_shape.data(), in_shape.size());
+    auto input = Ort::Value::CreateTensor<float>(memory_, const_cast<float*>(obs.data()),
+                                                 obs.size(), in_shape.data(), in_shape.size());
     auto output = Ort::Value::CreateTensor<float>(memory_, action.data(), action.size(),
                                                   out_shape.data(), out_shape.size());
     const char* in_names[] = {input_name_.c_str()};

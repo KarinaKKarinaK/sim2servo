@@ -43,7 +43,8 @@ Robot Robot::hardware(RobotConfig config, const std::string& port) {
 #else
   (void)config;
   (void)port;
-  throw std::runtime_error("sim2servo was built without FeetechBus (Linux only, SIM2SERVO_WITH_FEETECH)");
+  throw std::runtime_error(
+      "sim2servo was built without FeetechBus (Linux only, SIM2SERVO_WITH_FEETECH)");
 #endif
 }
 

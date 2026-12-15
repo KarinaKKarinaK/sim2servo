@@ -5,7 +5,6 @@
 #include <SCServo.h>
 
 #include <array>
-
 #include <stdexcept>
 
 #include "sim2servo/units.hpp"
@@ -13,7 +12,7 @@
 namespace sim2servo {
 
 struct FeetechBus::Impl {
-  static constexpr u8 kReadBytes = 4;      // present position (2) + present speed (2)
+  static constexpr u8 kReadBytes = 4;       // present position (2) + present speed (2)
   static constexpr u32 kReadTimeoutMs = 5;  // sync read reply window
 
   const RobotConfig& config;

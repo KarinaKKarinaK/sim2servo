@@ -1,5 +1,6 @@
 #include <onnxruntime_cxx_api.h>
 
+#include <algorithm>
 #include <array>
 #include <stdexcept>
 #include <string>
@@ -37,6 +38,15 @@ class OnnxPolicy final : public Policy {
     output_name_ = session_.GetOutputNameAllocated(0, allocator).get();
     input_size_ = flat_size(session_.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo(), "input");
     output_size_ = flat_size(session_.GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo(), "output");
+    // Input and output tensors wrap these buffers and are reused every tick.
+    in_buf_.resize(input_size_);
+    out_buf_.resize(output_size_);
+    const std::array<int64_t, 2> in_shape{1, static_cast<int64_t>(input_size_)};
+    const std::array<int64_t, 2> out_shape{1, static_cast<int64_t>(output_size_)};
+    input_ = Ort::Value::CreateTensor<float>(memory_, in_buf_.data(), in_buf_.size(),
+                                             in_shape.data(), in_shape.size());
+    output_ = Ort::Value::CreateTensor<float>(memory_, out_buf_.data(), out_buf_.size(),
+                                              out_shape.data(), out_shape.size());
   }
 
   [[nodiscard]] std::size_t input_size() const override { return input_size_; }
@@ -45,16 +55,11 @@ class OnnxPolicy final : public Policy {
   void act(const std::vector<float>& obs, std::vector<float>& action) override {
     if (obs.size() != input_size_) throw std::invalid_argument("ONNX policy: wrong input size");
     action.resize(output_size_);
-    const std::array<int64_t, 2> in_shape{1, static_cast<int64_t>(input_size_)};
-    const std::array<int64_t, 2> out_shape{1, static_cast<int64_t>(output_size_)};
-    // ONNX Runtime does not write to inputs; the cast only satisfies the C API signature.
-    auto input = Ort::Value::CreateTensor<float>(memory_, const_cast<float*>(obs.data()),
-                                                 obs.size(), in_shape.data(), in_shape.size());
-    auto output = Ort::Value::CreateTensor<float>(memory_, action.data(), action.size(),
-                                                  out_shape.data(), out_shape.size());
+    std::copy(obs.begin(), obs.end(), in_buf_.begin());
     const char* in_names[] = {input_name_.c_str()};
     const char* out_names[] = {output_name_.c_str()};
-    session_.Run(Ort::RunOptions{nullptr}, in_names, &input, 1, out_names, &output, 1);
+    session_.Run(run_options_, in_names, &input_, 1, out_names, &output_, 1);
+    std::copy(out_buf_.begin(), out_buf_.end(), action.begin());
   }
 
  private:
@@ -65,6 +70,11 @@ class OnnxPolicy final : public Policy {
   std::string output_name_;
   std::size_t input_size_ = 0;
   std::size_t output_size_ = 0;
+  std::vector<float> in_buf_;
+  std::vector<float> out_buf_;
+  Ort::Value input_{nullptr};
+  Ort::Value output_{nullptr};
+  Ort::RunOptions run_options_;
 };
 
 }  // namespace

@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "alloc_counter.hpp"
 #include "sim2servo/loop.hpp"
 
 using Catch::Approx;
@@ -42,6 +43,30 @@ class RampController final : public sim2servo::Controller {
   std::size_t slow_tick_;
   double slow_time_;
   std::size_t tick_ = 0;
+};
+
+// FakeBus with sensors that records the allocation count at the start of every read.
+class SensorBus final : public sim2servo::Bus {
+ public:
+  SensorBus(ManualClock& clock, std::size_t joints, std::size_t sensors, std::size_t ticks)
+      : clock_(clock), state_(joints, 0.0), sensors_(sensors) {
+    allocations.reserve(ticks);
+  }
+  [[nodiscard]] std::size_t num_joints() const override { return state_.size(); }
+  [[nodiscard]] std::size_t num_sensors() const override { return sensors_; }
+  void read(sim2servo::Reading& out) override {
+    allocations.push_back(sim2servo_test::allocation_count());
+    clock_.advance(0.001);
+    out.position = state_;
+    out.sensors.assign(sensors_, 0.5);
+  }
+  void write(const std::vector<double>& goal) override { state_ = goal; }
+  std::vector<std::size_t> allocations;
+
+ private:
+  ManualClock& clock_;
+  std::vector<double> state_;
+  std::size_t sensors_;
 };
 
 }  // namespace
@@ -91,4 +116,19 @@ TEST_CASE("loop rejects a joint list that does not match the bus") {
   FakeBus bus(clock, 2, 0.0);
   RampController controller(clock, 0, 0.0);
   CHECK_THROWS_AS(sim2servo::run_loop(bus, clock, controller, {"a"}, {}), std::invalid_argument);
+}
+
+TEST_CASE("the loop does not allocate once it is running") {
+  ManualClock clock;
+  SensorBus bus(clock, 3, 2, 1000);
+  RampController controller(clock, 100000, 0.0);
+  const auto result = sim2servo::run_loop(bus, clock, controller, {"a", "b", "c"}, {100.0, 10.0});
+
+  REQUIRE(bus.allocations.size() == 1000);
+  // Allocation count at the first read equals the count at every later read: no tick allocated.
+  CHECK(bus.allocations.back() == bus.allocations.front());
+  // Buffers were reserved once at their final size, not grown.
+  CHECK(result.log.sensors.size() == 1000 * 2);
+  CHECK(result.log.sensors.capacity() == 1000 * 2);
+  CHECK(result.log.position.capacity() == 1000 * 3);
 }

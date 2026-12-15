@@ -40,6 +40,7 @@ class MujocoBus final : public Bus {
   MujocoBus& operator=(MujocoBus&&) = delete;
 
   [[nodiscard]] std::size_t num_joints() const override;
+  [[nodiscard]] std::size_t num_sensors() const override;
   void read(Reading& out) override;
   void write(const std::vector<double>& goal) override;
   [[nodiscard]] Clock& clock();

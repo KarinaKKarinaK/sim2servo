@@ -1,5 +1,6 @@
 add_executable(sim2servo_tests
   test_config.cpp
+  alloc_counter.cpp
   test_delay.cpp
   test_loop.cpp
   test_policy.cpp

@@ -10,6 +10,7 @@
 #include <limits>
 #include <sstream>
 
+#include "alloc_counter.hpp"
 #include "sim2servo/log.hpp"
 #include "sim2servo/mujoco_bus.hpp"
 #include "sim2servo/mujoco_export.hpp"
@@ -234,6 +235,28 @@ TEST_CASE("the trained beam policy balances the ball through the C++ loop") {
   std::ostringstream csv;
   sim2servo::write_csv(result.log, csv);
   CHECK(csv.str().rfind("t,t_command,command_shoulder_pan,", 0) == 0);
+}
+
+TEST_CASE("ONNX policy reuses its tensors across ticks") {
+  auto policy = sim2servo::load_onnx_policy(kRoot / "examples/beam/beam.onnx");
+  const std::vector<float> obs{0.01f, 0.02f, 0.03f, 0.04f};
+  std::vector<float> action;
+  policy->act(obs, action);  // warm up: ONNX Runtime sets up its arena on the first run
+  const std::vector<float> first = action;
+  const float* data = action.data();
+  // Allocations per act() over two windows. What is left is inside OrtRun (14 per call with ONNX
+  // Runtime 1.23.2 on macOS, down from 20 when the tensors were made every tick); it must not grow.
+  constexpr int kTicks = 500;
+  std::size_t window[2] = {0, 0};
+  for (std::size_t& w : window) {
+    const std::size_t before = sim2servo_test::allocation_count();
+    for (int i = 0; i < kTicks; ++i) policy->act(obs, action);
+    w = sim2servo_test::allocation_count() - before;
+  }
+  UNSCOPED_INFO("operator new calls per act(): " << window[1] / kTicks);
+  CHECK(action == first);
+  CHECK(action.data() == data);
+  CHECK(window[1] <= window[0]);
 }
 
 TEST_CASE("load_onnx_policy reports a missing file") {

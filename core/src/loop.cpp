@@ -51,6 +51,7 @@ LoopResult run_loop(Bus& bus, Clock& clock, Controller& controller,
   const double period = 1.0 / options.rate_hz;
   const auto max_ticks = static_cast<std::size_t>(std::floor(options.duration_s * options.rate_hz));
   const std::size_t nj = bus.num_joints();
+  const std::size_t ns = bus.num_sensors();
 
   LoopResult result;
   Log& log = result.log;
@@ -59,6 +60,7 @@ LoopResult run_loop(Bus& bus, Clock& clock, Controller& controller,
   log.t_write.reserve(max_ticks);
   log.position.reserve(max_ticks * nj);
   log.goal.reserve(max_ticks * nj);
+  log.sensors.reserve(max_ticks * ns);
   std::vector<double> tick_starts;
   std::vector<double> reads;
   std::vector<double> computes;
@@ -71,6 +73,7 @@ LoopResult run_loop(Bus& bus, Clock& clock, Controller& controller,
   Reading reading;
   reading.position.resize(nj);
   reading.velocity.resize(nj);
+  reading.sensors.resize(ns);
   std::vector<double> goal(nj, 0.0);
   std::size_t overruns = 0;
 

@@ -24,6 +24,8 @@ class Bus {
   virtual ~Bus() = default;
 
   [[nodiscard]] virtual std::size_t num_joints() const = 0;
+  // Length of Reading::sensors, so the loop can size its buffers before the first tick.
+  [[nodiscard]] virtual std::size_t num_sensors() const { return 0; }
   // Fills `out`; must not allocate once `out` has the right sizes.
   virtual void read(Reading& out) = 0;
   // Goal positions in radians, one per joint.

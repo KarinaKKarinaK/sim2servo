@@ -193,6 +193,8 @@ MujocoBus::~MujocoBus() = default;
 
 std::size_t MujocoBus::num_joints() const { return impl_->actuator.size(); }
 
+std::size_t MujocoBus::num_sensors() const { return impl_->sensor_adr.size(); }
+
 void MujocoBus::read(Reading& out) {
   const std::size_t n = impl_->actuator.size();
   out.position.resize(n);

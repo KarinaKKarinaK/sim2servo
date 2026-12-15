@@ -87,7 +87,9 @@ struct DynamixelBus::Impl {
     if (owned_port) owned_port->closePort();
   }
 
-  // Throws if a transfer failed or the servo reported an error.
+  // Throws if a transfer failed or the servo reported an error. Call the transfer first and pass
+  // its result: in check(transfer(&error), error, ...) the order of evaluation is unspecified, and
+  // GCC on x86-64 copies `error` before the transfer sets it.
   void check(int result, std::uint8_t error, std::uint8_t id, const char* what) const {
     if (result != COMM_SUCCESS) {
       throw std::runtime_error(std::string(what) + " failed for " + servo(id) + ": " +
@@ -101,14 +103,16 @@ struct DynamixelBus::Impl {
   std::uint8_t read1(std::uint8_t id, std::uint16_t address) {
     std::uint8_t value = 0;
     std::uint8_t error = 0;
-    check(packet->read1ByteTxRx(port, id, address, &value, &error), error, id, "read");
+    const int result = packet->read1ByteTxRx(port, id, address, &value, &error);
+    check(result, error, id, "read");
     return value;
   }
 
   std::uint32_t read4(std::uint8_t id, std::uint16_t address) {
     std::uint32_t value = 0;
     std::uint8_t error = 0;
-    check(packet->read4ByteTxRx(port, id, address, &value, &error), error, id, "read");
+    const int result = packet->read4ByteTxRx(port, id, address, &value, &error);
+    check(result, error, id, "read");
     return value;
   }
 
@@ -138,7 +142,8 @@ struct DynamixelBus::Impl {
       p.acceleration = read4(id, kProfileAcceleration);
       p.velocity = read4(id, kProfileVelocity);
       profiles.push_back(p);
-      check(packet->write1ByteTxRx(port, id, kTorqueEnable, 1, &error), error, id, "torque enable");
+      const int result = packet->write1ByteTxRx(port, id, kTorqueEnable, 1, &error);
+      check(result, error, id, "torque enable");
       sync_read->addParam(id);
       sync_write->addParam(id, &goal_bytes[i * kGoalBytes]);
     }
@@ -190,8 +195,8 @@ void DynamixelBus::read(Reading& out) {
   }
   for (std::size_t i = 0; i < n; ++i) {
     std::uint8_t error = 0;
-    s.check(s.packet->readRx(s.port, s.ids[i], kReadBytes, s.rx.data(), &error), error, s.ids[i],
-            "sync read");
+    const int result = s.packet->readRx(s.port, s.ids[i], kReadBytes, s.rx.data(), &error);
+    s.check(result, error, s.ids[i], "sync read");
     const JointConfig& j = s.config.joints[i];
     const std::int32_t velocity = le32(&s.rx[0]);  // 0.229 rev/min per unit
     const std::int32_t ticks = le32(&s.rx[4]);     // signed: extended position mode can go below 0

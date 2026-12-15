@@ -303,6 +303,10 @@ TEST_CASE("DynamixelBus names the servo that does not answer or is not in a posi
     fake.servos.erase(3);
     CHECK_THROWS_WITH(sim2servo::DynamixelBus(config, fake), ContainsSubstring("servo 3"));
   }
+  SECTION("status error while connecting") {
+    fake.status_error = 0x80;  // hardware error alert on every reply
+    CHECK_THROWS_WITH(sim2servo::DynamixelBus(config, fake), ContainsSubstring("servo 1 reports"));
+  }
   SECTION("velocity mode") {
     fake.servos[4].set(11, 1, 1);
     CHECK_THROWS_WITH(sim2servo::DynamixelBus(config, fake),

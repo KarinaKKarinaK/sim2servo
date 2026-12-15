@@ -6,6 +6,7 @@ add_library(sim2servo_core
   src/loop.cpp
   src/policy.cpp
   src/probe.cpp
+  src/realtime.cpp
   src/robot.cpp
   src/mujoco_snippet.cpp)
 add_library(sim2servo::core ALIAS sim2servo_core)

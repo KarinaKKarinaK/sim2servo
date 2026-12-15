@@ -61,6 +61,18 @@ TEST_CASE("defaults and per-joint fields") {
   CHECK(c.joints[1].sign == -1);
   CHECK(c.joints[1].home == 0.5);
   CHECK_THROWS_AS(c.joint_index("missing"), std::invalid_argument);
+  CHECK_FALSE(c.realtime);
+  CHECK(c.realtime_priority == 80);
+  CHECK(c.realtime_cpu == -1);
+}
+
+TEST_CASE("realtime keys") {
+  const auto c = sim2servo::parse_config(
+      "name: x\nrealtime: true\nrealtime_priority: 70\nrealtime_cpu: 3\n"
+      "joints: [{name: a, id: 1}]");
+  CHECK(c.realtime);
+  CHECK(c.realtime_priority == 70);
+  CHECK(c.realtime_cpu == 3);
 }
 
 TEST_CASE("invalid configs name the problem") {
@@ -74,6 +86,8 @@ TEST_CASE("invalid configs name the problem") {
   fails_with("name: x\njoints: [{name: a, id: 1, sign: 2}]", "sign must be 1 or -1");
   fails_with("name: x\njoints: [{name: a, id: 1, min: 1, max: 0}]", "min must be below max");
   fails_with("name: x\njoints: [{name: a, id: one}]", "bad value for 'id'");
+  fails_with("name: x\nrealtime: maybe\njoints: [{name: a, id: 1}]", "bad value for 'realtime'");
+  fails_with("name: x\nrealtime_priority: 0\njoints: [{name: a, id: 1}]", "1 to 99");
   fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {outputs: [b]}", "output 'b'");
   fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {inputs: [torque:a]}", "input kind");
   fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {inputs: [position:b]}",

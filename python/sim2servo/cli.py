@@ -59,7 +59,7 @@ def _calibrate(args):
 
 
 def _run(args):
-    robot = _robot(args)
+    robot = _robot(args, realtime=args.realtime)
     result = robot.run(args.policy, hz=args.hz, duration=args.duration, log=args.log)
     t = result.timing
     print(f"{result.ticks} ticks, period {t['period_mean'] * 1e3:.2f} ms, "
@@ -106,6 +106,9 @@ def main(argv=None):
     r.add_argument("--hz", type=float, help="default: rate_hz from the robot YAML")
     r.add_argument("--duration", type=float, default=10.0)
     r.add_argument("--log", default="run.csv")
+    r.add_argument("--realtime", action="store_true",
+                   help="Linux: mlockall, SCHED_FIFO, CPU pinning (warns if not permitted); "
+                        "simulation: pace by the wall clock")
     r.set_defaults(func=_run)
 
     args = parser.parse_args(argv)

@@ -33,6 +33,11 @@ struct RobotConfig {
   int baudrate = 1000000;
   int ticks_per_rev = 4096;
   double rate_hz = 50.0;
+  // Linux real-time setup before each run (mlockall, SCHED_FIFO, CPU pinning; see realtime.hpp).
+  // A simulated robot with realtime set is also paced by the wall clock.
+  bool realtime = false;
+  int realtime_priority = 80;
+  int realtime_cpu = -1;            // -1: the last core
   std::filesystem::path sim_model;  // absolute after loading
   std::vector<JointConfig> joints;
   PolicyIo policy;

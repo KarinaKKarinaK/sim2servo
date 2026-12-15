@@ -34,10 +34,17 @@ def robot_config_path(robot):
 
 
 class Robot:
-    """A robot from its YAML file. With a port it drives the servos, without one MuJoCo."""
+    """A robot from its YAML file. With a port it drives the servos, without one MuJoCo.
+
+    realtime=True (or `realtime: true` in the YAML) paces a simulation by the wall clock and, on
+    Linux, sets up mlockall, SCHED_FIFO and CPU pinning before each run (a warning, not an error,
+    if not permitted). The run thread keeps that priority and pinning afterwards.
+    """
 
     def __init__(self, robot, port=None, model=None, command_delay=0.0, realtime=False):
         self.config = _core.load_config(str(robot_config_path(robot)))
+        if realtime:
+            self.config.realtime = True
         if model is not None:
             self.config.sim_model = str(Path(model).resolve())
         self.simulated = port is None

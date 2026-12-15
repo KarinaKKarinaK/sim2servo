@@ -4,6 +4,7 @@
 
 #include "alloc_counter.hpp"
 #include "sim2servo/loop.hpp"
+#include "sim2servo/realtime.hpp"
 
 using Catch::Approx;
 using sim2servo::ManualClock;
@@ -150,4 +151,19 @@ TEST_CASE("SteadyClock never wakes before an absolute deadline, with or without 
                           << " us");
     clock.sleep_until(clock.now() - 1.0);  // a deadline in the past returns at once
   }
+}
+
+TEST_CASE("setup_realtime warns instead of failing") {
+  const auto report = sim2servo::setup_realtime({});
+#if defined(__linux__)
+  // Each step either worked or left a warning (CI and containers usually lack the privileges).
+  const int done = int(report.memory_locked) + int(report.fifo) + int(report.pinned);
+  CHECK(done + static_cast<int>(report.warnings.size()) == 3);
+  CHECK_FALSE(sim2servo::setup_realtime({200, -1}).fifo);  // priority out of range
+#else
+  CHECK_FALSE(report.memory_locked);  // no effect off Linux
+  CHECK_FALSE(report.fifo);
+  CHECK_FALSE(report.pinned);
+  CHECK(report.warnings.empty());
+#endif
 }

@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "sim2servo/realtime.hpp"
+
 #ifdef SIM2SERVO_HAS_MUJOCO
 #include "sim2servo/mujoco_bus.hpp"
 #endif
@@ -39,6 +41,14 @@ std::unique_ptr<Bus> open_bus(const RobotConfig& config, const std::string& port
 #endif
 }
 
+void maybe_setup_realtime(const RobotConfig& config) {
+  if (!config.realtime) return;
+  for (const auto& warning :
+       setup_realtime({config.realtime_priority, config.realtime_cpu}).warnings) {
+    std::cerr << "sim2servo: warning: " << warning << "; running without it\n";
+  }
+}
+
 }  // namespace
 
 Robot Robot::sim(RobotConfig config, double command_delay, bool realtime) {
@@ -48,7 +58,7 @@ Robot Robot::sim(RobotConfig config, double command_delay, bool realtime) {
   robot.config_ = std::make_unique<RobotConfig>(std::move(config));
   MujocoBusOptions options;
   options.command_delay = command_delay;
-  options.realtime = realtime;
+  options.realtime = realtime || robot.config_->realtime;
   auto bus = std::make_unique<MujocoBus>(*robot.config_, options);
   robot.clock_ = &bus->clock();
   robot.bus_ = std::move(bus);
@@ -72,10 +82,12 @@ Robot Robot::hardware(RobotConfig config, const std::string& port) {
 
 LoopResult Robot::run(Policy& policy, double rate_hz, double duration_s) {
   PolicyController controller(*config_, policy);
+  maybe_setup_realtime(*config_);
   return run_loop(*bus_, *clock_, controller, config_->joint_names(), {rate_hz, duration_s});
 }
 
 ProbeResult Robot::probe(const ProbeOptions& options) {
+  maybe_setup_realtime(*config_);
   return sim2servo::probe(*bus_, *clock_, *config_, options);
 }
 

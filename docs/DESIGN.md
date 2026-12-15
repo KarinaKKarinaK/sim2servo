@@ -14,8 +14,19 @@ the next deadline it counts as an overrun and the loop moves to the next free de
 running late ticks back to back; a run with overruns has fewer ticks than `duration * rate`.
 
 The log and timing buffers are reserved before the loop starts. Nothing touches the disk inside the
-loop; the CSV is written after the run. Real-time scheduling (SCHED_FIFO, mlockall, CPU pinning) is
-not set up yet; it matters on the Pi Zero 2W and is part of the v0.2 timing work.
+loop; the CSV is written after the run. Bus::num_sensors() sizes the sensor buffers
+too, so a running loop does not allocate (tests/test_loop.cpp counts operator new calls).
+
+Real-time setup is opt-in: `realtime: true` in the robot YAML, `sim2servo run --realtime`, or
+`Robot(..., realtime=True)`. On Linux, before each run, `setup_realtime` (core/src/realtime.cpp)
+calls `mlockall(MCL_CURRENT | MCL_FUTURE)` and prefaults the stack, sets SCHED_FIFO priority
+`realtime_priority` (default 80) on the calling thread and pins it to `realtime_cpu` (default: the
+last core, so boot with `isolcpus=3` on a 4-core Pi). A step that is not permitted prints a warning
+and the run goes on. Grant the rights with `@realtime - rtprio 95` and `@realtime - memlock
+unlimited` in /etc/security/limits.conf, or CAP_SYS_NICE and CAP_IPC_LOCK. It does nothing on
+macOS. A simulated robot with `realtime` set is paced by the wall clock, so it never spins at FIFO
+priority. Under ros2_control use the controller_manager's own `thread_priority`, `lock_memory` and
+`cpu_affinity` parameters instead.
 
 ## Clock
 

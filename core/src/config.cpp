@@ -68,6 +68,11 @@ RobotConfig parse_config(const std::string& yaml, const std::filesystem::path& b
   config.name = require<std::string>(root, "name");
   config.rate_hz = get<double>(root, "rate_hz", config.rate_hz);
   if (config.rate_hz <= 0.0) fail("'rate_hz' must be positive");
+  config.realtime = get<bool>(root, "realtime", config.realtime);
+  config.realtime_priority = get<int>(root, "realtime_priority", config.realtime_priority);
+  if (config.realtime_priority < 1 || config.realtime_priority > 99)
+    fail("'realtime_priority' must be 1 to 99");
+  config.realtime_cpu = get<int>(root, "realtime_cpu", config.realtime_cpu);
 
   if (const YAML::Node bus = root["bus"]) {
     config.bus_type = get<std::string>(bus, "type", config.bus_type);

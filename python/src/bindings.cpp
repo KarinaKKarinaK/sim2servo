@@ -51,6 +51,7 @@ NB_MODULE(_core, m) {
   nb::class_<sim2servo::RobotConfig>(m, "RobotConfig")
       .def_ro("name", &sim2servo::RobotConfig::name)
       .def_ro("rate_hz", &sim2servo::RobotConfig::rate_hz)
+      .def_rw("realtime", &sim2servo::RobotConfig::realtime)
       .def_prop_rw(
           "sim_model", [](const sim2servo::RobotConfig& c) { return c.sim_model.string(); },
           [](sim2servo::RobotConfig& c, const std::string& p) { c.sim_model = p; })

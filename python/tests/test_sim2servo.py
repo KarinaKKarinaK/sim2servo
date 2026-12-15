@@ -93,6 +93,9 @@ def test_cli(tmp_path, monkeypatch, capsys):
     assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "1"]) == 0
     assert "50 ticks" in capsys.readouterr().out
     assert cli.main(["run", "--robot", "so101", "--policy", "missing.onnx"]) == 1
+    assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "0.2",
+                     "--realtime"]) == 0
+    assert "ticks, period" in capsys.readouterr().out  # wall-clock paced: overruns vary
 
 
 def test_calibrate_without_actuatorid(tmp_path, monkeypatch, capsys):

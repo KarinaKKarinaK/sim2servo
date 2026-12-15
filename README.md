@@ -17,12 +17,12 @@ actuator values go straight back into the simulator.
 
 </div>
 
-<p align="center"><img src="docs/beam.gif" width="960" alt="Two SO-101 arms in MuJoCo balancing a ball on a beam. The policy trained on stock actuator values keeps the ball 2 to 6 cm off centre; the policy trained on ActuatorID-calibrated values keeps it within about 1 cm. Each panel shows a live ball position plot, the loop's tick timestamps and the CSV log lines."></p>
-<p align="center">Two beam policies, same training code and seed, one trained on the stock SO-101 actuator values
-and one on ActuatorID's calibrated values. Both run through the sim2servo loop at 50 Hz on the calibrated
-model, which stands in for the real arm until the v0.1 hardware run. Over six ball starts the stock-trained
-policy never settles (RMS 4.1 cm); the calibrated one centres the ball every time (RMS 0.9 cm).
-<a href="docs/beam.mp4">MP4</a>, made by <a href="docs/make_demo.py">docs/make_demo.py</a>.</p>
+<p align="center"><img src="docs/beam.gif" width="960" alt="Two SO-101 arms in MuJoCo balancing a ball on a beam held in the gripper"></p>
+<p align="center">Beam policies trained on stock (left) and ActuatorID-calibrated (right) actuator values, both run
+through the sim2servo loop on the calibrated model, which stands in for the real arm until the v0.1 hardware run.</p>
+<p align="center"><img src="docs/beam_results.png" width="760" alt="Ball position against time for both policies, and RMS ball error from six starts"></p>
+<p align="center">Same run, and six ball starts: the stock-trained policy never settles within 2 cm (0/6, RMS 4.1 cm),
+the calibrated one always does (6/6, RMS 0.9 cm). Made by <a href="docs/make_demo.py">docs/make_demo.py</a>.</p>
 
 ## Why
 

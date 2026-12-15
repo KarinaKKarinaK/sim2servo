@@ -15,10 +15,10 @@ sim2servo run --robot so101 --policy examples/beam/beam.onnx --duration 10
 (`so101_new_calib.xml` from TheRobotStudio/SO-ARM100, meshes and actuator values unchanged).
 [docs/make_demo.py](../../docs/make_demo.py) builds that scene, exports a calibrated copy from
 ActuatorID's fitted values, trains one policy on each with `train.py` (seed 0), runs both on the
-calibrated model through the sim2servo loop and renders `docs/beam.gif` and `docs/beam.mp4`:
+calibrated model through the sim2servo loop and renders `docs/beam.gif`, `docs/beam.mp4` and `docs/beam_results.png`:
 
 ```bash
-pip install . pillow onnx numpy                 # and ffmpeg on the PATH
+pip install . pillow onnx numpy matplotlib      # and ffmpeg on the PATH
 python docs/make_demo.py --so101 path/to/so101_new_calib.xml --values path/to/so101_tool_record.toml
 ```
 

@@ -1,0 +1,29 @@
+# Open Duck Mini v2: 14 Feetech STS3215 servos (antennas not included).
+# UNVERIFIED: not run with sim2servo. Servo IDs and joint order are taken from
+# apirrone/Open_Duck_Mini_Runtime, mini_bdx_runtime/mini_bdx_runtime/rustypot_position_hwi.py,
+# which talks to the servos at 1 Mbaud. The 50 Hz rate is the control_freq default in
+# scripts/v2_rl_walk_mujoco.py of the same repo. Offsets and limits are placeholders.
+# The walking policy also reads an IMU, which sim2servo does not support yet, so there is no
+# policy section.
+name: open_duck_mini_v2
+rate_hz: 50
+
+bus:
+  baudrate: 1000000
+  ticks_per_rev: 4096
+
+joints:
+  - {name: left_hip_yaw,    id: 20, min: -1.57, max: 1.57}
+  - {name: left_hip_roll,   id: 21, min: -1.57, max: 1.57}
+  - {name: left_hip_pitch,  id: 22, min: -1.57, max: 1.57}
+  - {name: left_knee,       id: 23, min: -1.57, max: 1.57}
+  - {name: left_ankle,      id: 24, min: -1.57, max: 1.57}
+  - {name: neck_pitch,      id: 30, min: -1.57, max: 1.57}
+  - {name: head_pitch,      id: 31, min: -1.57, max: 1.57}
+  - {name: head_yaw,        id: 32, min: -1.57, max: 1.57}
+  - {name: head_roll,       id: 33, min: -1.57, max: 1.57}
+  - {name: right_hip_yaw,   id: 10, min: -1.57, max: 1.57}
+  - {name: right_hip_roll,  id: 11, min: -1.57, max: 1.57}
+  - {name: right_hip_pitch, id: 12, min: -1.57, max: 1.57}
+  - {name: right_knee,      id: 13, min: -1.57, max: 1.57}
+  - {name: right_ankle,     id: 14, min: -1.57, max: 1.57}

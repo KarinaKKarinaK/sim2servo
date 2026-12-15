@@ -1,0 +1,27 @@
+# SO-101 follower arm: 6 Feetech STS3215 servos on one bus.
+# Offsets are per arm: replace 2048 with your calibration (ticks at the joint's zero).
+# Limits are approximate; check them against your arm before running on hardware.
+name: so101
+rate_hz: 50
+
+bus:
+  baudrate: 1000000
+  ticks_per_rev: 4096
+
+sim:
+  model: models/so101_beam.xml
+
+joints:
+  - {name: shoulder_pan,  id: 1, offset: 2048, sign: 1, min: -1.92, max: 1.92, home: 0.0}
+  - {name: shoulder_lift, id: 2, offset: 2048, sign: 1, min: -1.75, max: 1.75, home: 0.0}
+  - {name: elbow_flex,    id: 3, offset: 2048, sign: 1, min: -1.69, max: 1.69, home: 0.0}
+  - {name: wrist_flex,    id: 4, offset: 2048, sign: 1, min: -1.66, max: 1.66, home: 0.0}
+  - {name: wrist_roll,    id: 5, offset: 2048, sign: 1, min: -2.74, max: 2.84, home: 0.0}
+  - {name: gripper,       id: 6, offset: 2048, sign: 1, min: -0.17, max: 1.75, home: 0.0}
+
+# Inputs and outputs of the beam balancing policy (examples/beam). The ball sensors exist only in
+# simulation; on hardware the ball position needs its own sensor.
+policy:
+  inputs: [sensor:ball_pos, sensor:ball_vel, position:wrist_flex, velocity:wrist_flex]
+  outputs: [wrist_flex]
+  action_scale: 0.3

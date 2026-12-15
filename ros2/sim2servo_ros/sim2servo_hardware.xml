@@ -1,0 +1,6 @@
+<library path="sim2servo_ros">
+  <class name="sim2servo_ros/Sim2servoSystem" type="sim2servo_ros::Sim2servoSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>sim2servo Bus (MujocoBus, FeetechBus or DynamixelBus) as a ros2_control system</description>
+  </class>
+</library>

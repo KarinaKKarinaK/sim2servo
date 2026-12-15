@@ -1,0 +1,52 @@
+<?xml version="1.0"?>
+<!-- SO-101 follower arm for ros2_control. Joint names and limits match robots/so101.yaml. The
+     kinematics are a placeholder chain without meshes; MuJoCo uses robots/models/so101_beam.xml. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="so101">
+  <xacro:arg name="bus" default="mujoco"/>
+  <xacro:arg name="port" default=""/>
+  <xacro:arg name="config" default="robots/so101.yaml"/>
+  <xacro:arg name="log_csv" default=""/>
+
+  <xacro:macro name="arm_joint" params="name parent child xyz axis lower upper">
+    <link name="${child}"/>
+    <joint name="${name}" type="revolute">
+      <parent link="${parent}"/>
+      <child link="${child}"/>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <axis xyz="${axis}"/>
+      <limit lower="${lower}" upper="${upper}" effort="3.0" velocity="6.0"/>
+    </joint>
+  </xacro:macro>
+
+  <link name="base_link"/>
+  <xacro:arm_joint name="shoulder_pan" parent="base_link" child="shoulder_link" xyz="0 0 0.06" axis="0 0 1" lower="-1.92" upper="1.92"/>
+  <xacro:arm_joint name="shoulder_lift" parent="shoulder_link" child="upper_arm_link" xyz="0 0 0.05" axis="0 1 0" lower="-1.75" upper="1.75"/>
+  <xacro:arm_joint name="elbow_flex" parent="upper_arm_link" child="lower_arm_link" xyz="0 0 0.11" axis="0 1 0" lower="-1.69" upper="1.69"/>
+  <xacro:arm_joint name="wrist_flex" parent="lower_arm_link" child="wrist_link" xyz="0 0 0.13" axis="0 1 0" lower="-1.66" upper="1.66"/>
+  <xacro:arm_joint name="wrist_roll" parent="wrist_link" child="gripper_link" xyz="0 0 0.06" axis="0 0 1" lower="-2.74" upper="2.84"/>
+  <xacro:arm_joint name="gripper" parent="gripper_link" child="jaw_link" xyz="0 0 0.03" axis="0 1 0" lower="-0.17" upper="1.75"/>
+
+  <xacro:macro name="servo" params="name">
+    <joint name="${name}">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="SO101" type="system">
+    <hardware>
+      <plugin>sim2servo_ros/Sim2servoSystem</plugin>
+      <param name="bus">$(arg bus)</param>
+      <param name="port">$(arg port)</param>
+      <param name="config">$(arg config)</param>
+      <param name="log_csv">$(arg log_csv)</param>
+    </hardware>
+    <xacro:servo name="shoulder_pan"/>
+    <xacro:servo name="shoulder_lift"/>
+    <xacro:servo name="elbow_flex"/>
+    <xacro:servo name="wrist_flex"/>
+    <xacro:servo name="wrist_roll"/>
+    <xacro:servo name="gripper"/>
+  </ros2_control>
+</robot>

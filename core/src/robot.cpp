@@ -1,5 +1,6 @@
 #include "sim2servo/robot.hpp"
 
+#include <iostream>
 #include <stdexcept>
 #include <utility>
 
@@ -9,8 +10,36 @@
 #ifdef SIM2SERVO_HAS_FEETECH
 #include "sim2servo/feetech_bus.hpp"
 #endif
+#ifdef SIM2SERVO_HAS_DYNAMIXEL
+#include "sim2servo/dynamixel_bus.hpp"
+#endif
 
 namespace sim2servo {
+
+namespace {
+
+std::unique_ptr<Bus> open_bus(const RobotConfig& config, const std::string& port) {
+  if (config.bus_type == "dynamixel") {
+#ifdef SIM2SERVO_HAS_DYNAMIXEL
+    auto bus = std::make_unique<DynamixelBus>(config, port);
+    // The firmware shapes every goal with this profile; print it so it can go with the run log.
+    for (const auto& profile : bus->profiles()) std::clog << describe(profile) << '\n';
+    return bus;
+#else
+    (void)port;
+    throw std::runtime_error("sim2servo was built without DynamixelBus (SIM2SERVO_WITH_DYNAMIXEL)");
+#endif
+  }
+#ifdef SIM2SERVO_HAS_FEETECH
+  return std::make_unique<FeetechBus>(config, port);
+#else
+  (void)port;
+  throw std::runtime_error(
+      "sim2servo was built without FeetechBus (Linux only, SIM2SERVO_WITH_FEETECH)");
+#endif
+}
+
+}  // namespace
 
 Robot Robot::sim(RobotConfig config, double command_delay, bool realtime) {
 #ifdef SIM2SERVO_HAS_MUJOCO
@@ -33,19 +62,12 @@ Robot Robot::sim(RobotConfig config, double command_delay, bool realtime) {
 }
 
 Robot Robot::hardware(RobotConfig config, const std::string& port) {
-#ifdef SIM2SERVO_HAS_FEETECH
   Robot robot;
   robot.config_ = std::make_unique<RobotConfig>(std::move(config));
-  robot.bus_ = std::make_unique<FeetechBus>(*robot.config_, port);
+  robot.bus_ = open_bus(*robot.config_, port);
   robot.owned_clock_ = std::make_unique<SteadyClock>();
   robot.clock_ = robot.owned_clock_.get();
   return robot;
-#else
-  (void)config;
-  (void)port;
-  throw std::runtime_error(
-      "sim2servo was built without FeetechBus (Linux only, SIM2SERVO_WITH_FEETECH)");
-#endif
 }
 
 LoopResult Robot::run(Policy& policy, double rate_hz, double duration_s) {
@@ -75,6 +97,14 @@ bool has_onnx() {
 
 bool has_feetech() {
 #ifdef SIM2SERVO_HAS_FEETECH
+  return true;
+#else
+  return false;
+#endif
+}
+
+bool has_dynamixel() {
+#ifdef SIM2SERVO_HAS_DYNAMIXEL
   return true;
 #else
   return false;

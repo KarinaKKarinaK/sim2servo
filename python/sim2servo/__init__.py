@@ -1,4 +1,4 @@
-"""One control loop for MuJoCo and Feetech servo robots, logged for ActuatorID.
+"""One control loop for MuJoCo and Feetech or Dynamixel servo robots, logged for ActuatorID.
 
     from sim2servo import Robot, export
     Robot("so101", port="/dev/ttyACM0").run("beam.onnx", hz=50, log="run.csv")  # hardware (Linux)
@@ -34,7 +34,7 @@ def robot_config_path(robot):
 
 
 class Robot:
-    """A robot from its YAML file. With a port it drives Feetech servos, without one MuJoCo."""
+    """A robot from its YAML file. With a port it drives the servos, without one MuJoCo."""
 
     def __init__(self, robot, port=None, model=None, command_delay=0.0, realtime=False):
         self.config = _core.load_config(str(robot_config_path(robot)))

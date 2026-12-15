@@ -46,6 +46,7 @@ NB_MODULE(_core, m) {
   m.attr("has_mujoco") = sim2servo::has_mujoco();
   m.attr("has_onnx") = sim2servo::has_onnx();
   m.attr("has_feetech") = sim2servo::has_feetech();
+  m.attr("has_dynamixel") = sim2servo::has_dynamixel();
 
   nb::class_<sim2servo::RobotConfig>(m, "RobotConfig")
       .def_ro("name", &sim2servo::RobotConfig::name)

@@ -40,8 +40,18 @@ TEST_CASE("open_duck_mini_v2.yaml loads") {
   CHECK(c.sim_model.empty());
 }
 
+TEST_CASE("koch_follower.yaml loads as a Dynamixel robot") {
+  const auto c = sim2servo::load_config(kRobots / "koch_follower.yaml");
+  CHECK(c.bus_type == "dynamixel");
+  CHECK(c.baudrate == 1000000);
+  REQUIRE(c.joints.size() == 6);
+  CHECK(c.joints[5].name == "gripper");
+  CHECK(c.joints[5].id == 6);
+}
+
 TEST_CASE("defaults and per-joint fields") {
   const auto c = sim2servo::parse_config(kMinimal);
+  CHECK(c.bus_type == "feetech");
   CHECK(c.ticks_per_rev == 4096);
   CHECK(c.joints[0].offset == 2048);
   CHECK(c.joints[1].sign == -1);
@@ -64,5 +74,6 @@ TEST_CASE("invalid configs name the problem") {
   fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {inputs: [torque:a]}", "input kind");
   fails_with("name: x\njoints: [{name: a, id: 1}]\npolicy: {inputs: [position:b]}",
              "unknown joint");
+  fails_with("name: x\nbus: {type: can}\njoints: [{name: a, id: 1}]", "bus type must be");
   fails_with("name: [unclosed", "invalid YAML");
 }

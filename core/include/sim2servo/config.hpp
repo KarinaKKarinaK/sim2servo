@@ -28,6 +28,7 @@ struct PolicyIo {
 
 struct RobotConfig {
   std::string name;
+  std::string bus_type = "feetech";  // "feetech" or "dynamixel"
   int baudrate = 1000000;
   int ticks_per_rev = 4096;
   double rate_hz = 50.0;

@@ -12,8 +12,8 @@ struct Reading {
   std::vector<double> sensors;  // extra sensors named in the policy inputs (simulation only)
 };
 
-// Access to a set of position-controlled joints. FeetechBus talks to servos, MujocoBus to a
-// simulation. Both are driven by the same loop.
+// Access to a set of position-controlled joints. FeetechBus and DynamixelBus talk to servos,
+// MujocoBus to a simulation. Both are driven by the same loop.
 class Bus {
  public:
   Bus() = default;

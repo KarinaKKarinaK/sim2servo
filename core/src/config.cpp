@@ -70,6 +70,9 @@ RobotConfig parse_config(const std::string& yaml, const std::filesystem::path& b
   if (config.rate_hz <= 0.0) fail("'rate_hz' must be positive");
 
   if (const YAML::Node bus = root["bus"]) {
+    config.bus_type = get<std::string>(bus, "type", config.bus_type);
+    if (config.bus_type != "feetech" && config.bus_type != "dynamixel")
+      fail("bus type must be 'feetech' or 'dynamixel'");
     config.baudrate = get<int>(bus, "baudrate", config.baudrate);
     config.ticks_per_rev = get<int>(bus, "ticks_per_rev", config.ticks_per_rev);
   }

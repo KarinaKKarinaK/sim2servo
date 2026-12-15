@@ -18,7 +18,7 @@ class Robot {
   // MuJoCo model from config.sim_model; command_delay adds a transport delay (seconds). With
   // realtime the loop is paced by the wall clock instead of running as fast as possible.
   static Robot sim(RobotConfig config, double command_delay = 0.0, bool realtime = false);
-  // Feetech servos on a serial port, steady clock.
+  // Servos on a serial port (Feetech or Dynamixel, from the config's bus type), steady clock.
   static Robot hardware(RobotConfig config, const std::string& port);
 
   LoopResult run(Policy& policy, double rate_hz, double duration_s);
@@ -36,5 +36,6 @@ class Robot {
 [[nodiscard]] bool has_mujoco();
 [[nodiscard]] bool has_onnx();
 [[nodiscard]] bool has_feetech();
+[[nodiscard]] bool has_dynamixel();
 
 }  // namespace sim2servo

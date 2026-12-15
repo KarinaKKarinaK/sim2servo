@@ -26,8 +26,9 @@ class Recorder final : public sim2servo::Controller {
     result.min_up_z = std::min(result.min_up_z, r.sensors.at(11));
     inner_.update(t, r, goal);
   }
-  WalkResult result{0.0, 0.0, std::numeric_limits<double>::infinity(),
-                    std::numeric_limits<double>::infinity(), true, {}};
+  WalkResult result{
+      0.0,  0.0, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(),
+      true, {}};
 
  private:
   open_duck::Controller& inner_;
@@ -38,11 +39,11 @@ class Recorder final : public sim2servo::Controller {
 
 }  // namespace
 
-WalkResult walk(RobotConfig config, const std::filesystem::path& policy_path, const Options& options,
-                double seconds) {
+WalkResult walk(RobotConfig config, const std::filesystem::path& policy_path,
+                const Options& options, double seconds) {
   config.policy.inputs = sensor_inputs();
-  for (const char* s : {"sensor:position[0]", "sensor:position[1]", "sensor:position[2]",
-                        "sensor:upvector[2]"})
+  for (const char* s :
+       {"sensor:position[0]", "sensor:position[1]", "sensor:position[2]", "sensor:upvector[2]"})
     config.policy.inputs.emplace_back(s);
   MujocoBus bus(config);
   auto policy = load_onnx_policy(policy_path);

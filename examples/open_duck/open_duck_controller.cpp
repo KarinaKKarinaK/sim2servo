@@ -11,8 +11,8 @@ constexpr double kPi = 3.14159265358979323846;
 }
 
 std::vector<std::string> sensor_inputs() {
-  return {"sensor:gyro[0]",          "sensor:gyro[1]",          "sensor:gyro[2]",
-          "sensor:accelerometer[0]", "sensor:accelerometer[1]", "sensor:accelerometer[2]",
+  return {"sensor:gyro[0]",           "sensor:gyro[1]",           "sensor:gyro[2]",
+          "sensor:accelerometer[0]",  "sensor:accelerometer[1]",  "sensor:accelerometer[2]",
           "sensor:left_foot_contact", "sensor:right_foot_contact"};
 }
 

@@ -18,7 +18,7 @@ struct WalkResult {
 };
 
 // Runs the walking policy in MujocoBus through sim2servo's run_loop.
-WalkResult walk(RobotConfig config, const std::filesystem::path& policy_path, const Options& options,
-                double seconds);
+WalkResult walk(RobotConfig config, const std::filesystem::path& policy_path,
+                const Options& options, double seconds);
 
 }  // namespace sim2servo::open_duck

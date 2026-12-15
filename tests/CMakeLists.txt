@@ -12,6 +12,12 @@ if(SIM2SERVO_WITH_FEETECH)
   target_sources(sim2servo_tests PRIVATE test_feetech.cpp)
   target_link_libraries(sim2servo_tests PRIVATE ftservo)
 endif()
+if(SIM2SERVO_WITH_DYNAMIXEL)
+  target_sources(sim2servo_tests PRIVATE test_dynamixel.cpp)
+  # The SDK library comes through sim2servo::core; linking it again makes macOS ld warn.
+  target_include_directories(sim2servo_tests SYSTEM PRIVATE
+    $<TARGET_PROPERTY:dynamixel_sdk,INTERFACE_INCLUDE_DIRECTORIES>)
+endif()
 target_link_libraries(sim2servo_tests PRIVATE sim2servo::core Catch2::Catch2WithMain)
 target_compile_definitions(sim2servo_tests PRIVATE SIM2SERVO_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 sim2servo_set_warnings(sim2servo_tests)

@@ -116,6 +116,37 @@ if(SIM2SERVO_WITH_FEETECH)
   target_compile_options(ftservo PRIVATE -w)
 endif()
 
+# ROBOTIS DynamixelSDK 4.1.0 (Apache-2.0), C++ part. Its CMakeLists builds and installs a shared
+# library, so build the sources used here instead.
+if(SIM2SERVO_WITH_DYNAMIXEL)
+  FetchContent_Declare(dynamixel_sdk
+    URL https://github.com/ROBOTIS-GIT/DynamixelSDK/archive/f838bc90f72fcf5b9c279432d6e12fc24969daa8.tar.gz
+    URL_HASH SHA256=ae9ef13582a24b7c78686673890bcdec092acf1b1c14b8292e91d170c6b876dc
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR no-cmake)
+  FetchContent_MakeAvailable(dynamixel_sdk)
+  set(_dxl_src ${dynamixel_sdk_SOURCE_DIR}/c++/src/dynamixel_sdk)
+  add_library(dynamixel_sdk STATIC
+    ${_dxl_src}/group_handler.cpp
+    ${_dxl_src}/group_sync_read.cpp
+    ${_dxl_src}/group_sync_write.cpp
+    ${_dxl_src}/packet_handler.cpp
+    ${_dxl_src}/port_handler.cpp
+    ${_dxl_src}/protocol1_packet_handler.cpp
+    ${_dxl_src}/protocol2_packet_handler.cpp)
+  if(APPLE)
+    target_sources(dynamixel_sdk PRIVATE ${_dxl_src}/port_handler_mac.cpp)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(dynamixel_sdk PRIVATE ${_dxl_src}/port_handler_linux.cpp)
+  else()
+    message(FATAL_ERROR "DynamixelBus is built for Linux and macOS; set SIM2SERVO_WITH_DYNAMIXEL=OFF")
+  endif()
+  target_include_directories(dynamixel_sdk SYSTEM PUBLIC
+    ${dynamixel_sdk_SOURCE_DIR}/c++/include
+    ${dynamixel_sdk_SOURCE_DIR}/c++/include/dynamixel_sdk)
+  target_compile_options(dynamixel_sdk PRIVATE -w)
+endif()
+
 if(SIM2SERVO_BUILD_TESTS)
   FetchContent_Declare(Catch2
     URL https://github.com/catchorg/Catch2/archive/refs/tags/v3.7.1.tar.gz

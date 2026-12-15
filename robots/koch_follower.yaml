@@ -1,0 +1,28 @@
+# Koch v1.1 follower arm: 6 Dynamixel X-series servos (Protocol 2.0) on one bus.
+# UNVERIFIED: sim2servo has not run on a Koch arm yet. Check every value before using hardware.
+#
+# Source: LeRobot's Koch follower, huggingface/lerobot at 8912ef53d002
+# (src/lerobot/robots/koch_follower/koch_follower.py, src/lerobot/motors/motors_bus.py).
+# - IDs and models: shoulder_pan 1 and shoulder_lift 2 are XL430-W250, elbow_flex 3, wrist_flex 4,
+#   wrist_roll 5 and gripper 6 are XL330-M288.
+# - Baud rate: LeRobot's default_baudrate, 1000000.
+# - LeRobot sets operating mode 4 (extended position) on the arm joints and 5 (current-based
+#   position) on the gripper. sim2servo only reads the mode and refuses anything but 3, 4 or 5.
+# - LeRobot has no fixed joint limits; it records each arm's range in a calibration file. The
+#   limits below are placeholders, not from LeRobot. Offsets are per arm: replace 2048 with your
+#   calibration (ticks at the joint's zero).
+name: koch_follower
+rate_hz: 50
+
+bus:
+  type: dynamixel
+  baudrate: 1000000
+  ticks_per_rev: 4096
+
+joints:
+  - {name: shoulder_pan,  id: 1, offset: 2048, sign: 1, min: -1.57, max: 1.57, home: 0.0}
+  - {name: shoulder_lift, id: 2, offset: 2048, sign: 1, min: -1.57, max: 1.57, home: 0.0}
+  - {name: elbow_flex,    id: 3, offset: 2048, sign: 1, min: -1.57, max: 1.57, home: 0.0}
+  - {name: wrist_flex,    id: 4, offset: 2048, sign: 1, min: -1.57, max: 1.57, home: 0.0}
+  - {name: wrist_roll,    id: 5, offset: 2048, sign: 1, min: -3.0,  max: 3.0,  home: 0.0}
+  - {name: gripper,       id: 6, offset: 2048, sign: 1, min: -0.17, max: 1.57, home: 0.0}

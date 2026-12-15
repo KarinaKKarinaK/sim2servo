@@ -132,7 +132,7 @@ ros2 launch sim2servo_ros so101.launch.py bus:=feetech port:=/dev/ttyACM0 policy
   `feetech`, `dynamixel`), `port`, `log_csv`. Joint names come from the YAML.
 - Controller params: `robot_config`, `policy`, `update_rate` ([config/so101_controllers.yaml](ros2/sim2servo_ros/config/so101_controllers.yaml)).
 - `log_csv` is written in the `run` CSV format when the hardware is deactivated or unloaded.
-- Use `--base-paths ros2`: colcon would otherwise also pick up the Python package at the root.
+- `--base-paths ros2` keeps colcon to the ROS package.
 - `bash ros2/ci.sh` in a `ros:jazzy-ros-base` container builds the package and runs the launch test.
 - Tested in simulation only; not run on hardware.
 
@@ -143,7 +143,7 @@ ros2 launch sim2servo_ros so101.launch.py bus:=feetech port:=/dev/ttyACM0 policy
 | v0.0 | Loop, MujocoBus, ONNX, export and calibrate with ActuatorID, Feetech and Dynamixel buses, CI | Dec 2026 |
 | v0.1 | First hardware run on an SO-101: run logs fitted by ActuatorID, calibrated sim, beam trials | Apr 2027 |
 | v0.2 | Pi Zero 2W timing against a Python loop with servos on the bus. Open Duck Mini config | Jun 2027 |
-| v0.3 | ROS 2 package: ros2_control hardware interface and policy controller. Started: runs on MujocoBus in CI, untested on hardware | Summer 2027 |
+| v0.3 | ROS 2 package: ros2_control hardware interface and policy controller. Started: runs on MujocoBus in a ros:jazzy container, untested on hardware | Summer 2027 |
 
 Success test: someone else plugs in their SO-101, records with `run`, fits with ActuatorID and runs
 their policy on the calibrated sim within 10 minutes.

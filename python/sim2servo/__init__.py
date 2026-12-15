@@ -1,8 +1,9 @@
-"""Run MuJoCo-trained policies on Feetech servo robots, and feed the real delay back into the sim.
+"""One control loop for MuJoCo and Feetech servo robots, logged for ActuatorID.
 
-    from sim2servo import Robot
-    Robot("so101", port="/dev/ttyACM0").run("beam.onnx", hz=50)   # hardware (Linux)
-    Robot("so101").run("beam.onnx", hz=50)                        # simulation (MujocoBus)
+    from sim2servo import Robot, export
+    Robot("so101", port="/dev/ttyACM0").run("beam.onnx", hz=50, log="run.csv")  # hardware (Linux)
+    export("my_arm.toml", "so101.xml", "so101_cal.xml")       # ActuatorID values -> MuJoCo model
+    Robot("so101", model="so101_cal.xml").run("beam.onnx", hz=50)  # simulation (MujocoBus)
 """
 
 import tomllib
@@ -62,11 +63,35 @@ class Robot:
         return result
 
 
-def export(probe, model, out):
-    """Write the delay from a probe TOML into a MuJoCo model. Returns the values written."""
-    with open(probe, "rb") as f:
+ACTUATORID_FIELDS = ("kp", "kv", "damping", "friction", "limit", "delay", "armature")
+
+
+def load_actuatorid(values):
+    """The [[joint]] tables of an ActuatorID values file (actuatorid-calibrate's my_arm.toml)."""
+    with open(values, "rb") as f:
         data = tomllib.load(f)
-    delay = data["delay"]["mean"]
-    low, high = data["randomization"]["delay_min"], data["randomization"]["delay_max"]
-    _core.export_delay(str(model), str(out), delay, low, high)
-    return {"delay": delay, "range": (low, high)}
+    if not isinstance(data.get("joint"), list):
+        if "delay" in data:
+            raise ValueError(f"{values} is a probe file. Probe measures command-to-motion onset, which "
+                             "includes the servo's acceleration ramp and is not the actuator delay. "
+                             "Fit run logs with ActuatorID (actuatorid-calibrate) and export its .toml.")
+        raise ValueError(f"{values}: no [[joint]] tables; expected an ActuatorID values file")
+    joints = []
+    for table in data["joint"]:
+        missing = [k for k in ("name", *ACTUATORID_FIELDS) if k not in table]
+        if missing:
+            raise ValueError(f"{values}: joint {table.get('name', '?')} has no {', '.join(missing)}")
+        v = _core.ActuatorValues()
+        v.joint = table["name"]
+        for k in ACTUATORID_FIELDS:
+            setattr(v, k, float(table[k]))
+        v.acceleration = float(table.get("acceleration", float("inf")))
+        joints.append(v)
+    return joints
+
+
+def export(values, model, out):
+    """Write a calibrated copy of a MuJoCo model from an ActuatorID values file, with the mapping of
+    ActuatorID's own export (actuatorid.sim.apply_values). Acceleration limits, which MuJoCo has no
+    field for, go into custom numerics that MujocoBus applies. Returns the joints written."""
+    return _core.export_actuatorid(str(model), str(out), load_actuatorid(values))

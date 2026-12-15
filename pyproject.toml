@@ -5,7 +5,7 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "sim2servo"
 version = "0.0.1"
-description = "Run MuJoCo-trained policies on Feetech servo robots, and feed the real delay back into the sim."
+description = "One control loop for MuJoCo and Feetech servo robots, logged for ActuatorID, with its calibrated actuators in the sim."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

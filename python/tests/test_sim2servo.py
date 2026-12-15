@@ -1,6 +1,7 @@
 """Python package tests. Everything runs on MujocoBus; no hardware needed."""
 
 import csv
+import tomllib
 from pathlib import Path
 
 import mujoco
@@ -35,20 +36,55 @@ def test_run_writes_an_actuatorid_log(tmp_path):
     assert "command_wrist_flex" in header and "angle_wrist_flex" in header
 
 
-def test_probe_then_export(tmp_path):
-    probe = Robot("so101", command_delay=0.03).probe(steps=2, hold=0.5, hz=250, out=tmp_path / "p.toml")
-    assert 0.03 < probe.delay_mean < 0.05
-    out = tmp_path / "model.xml"
-    values = sim2servo.export(tmp_path / "p.toml", sim2servo.ROBOTS / "models/so101_beam.xml", out)
-    model = mujoco.MjModel.from_xml_path(str(out))
-    assert model.actuator_delay == pytest.approx([values["delay"]] * model.nu)
+VALUES = ROOT / "tests/data/actuatorid_so101.toml"  # copied from ActuatorID.jl hardware/results
+MODEL = sim2servo.ROBOTS / "models/so101_beam.xml"
+
+
+def test_export_actuatorid_values(tmp_path):
+    out = tmp_path / "cal.xml"
+    joints = sim2servo.export(VALUES, MODEL, out)
+    assert joints == ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
+    with open(VALUES, "rb") as f:
+        fitted = {j["name"]: j for j in tomllib.load(f)["joint"]}
+    m = mujoco.MjModel.from_xml_path(str(out))
+    approx = lambda x: pytest.approx(x, rel=1e-5, abs=1e-12)  # MuJoCo writes 6 significant digits
+    for name, v in fitted.items():
+        a = m.actuator(name).id
+        dof = m.joint(name).dofadr[0]
+        assert m.actuator_gainprm[a, 0] == approx(v["kp"])
+        assert m.actuator_biasprm[a, 1:3] == approx([-v["kp"], -v["kv"]])
+        assert m.actuator_forcerange[a] == approx([-v["limit"], v["limit"]])
+        assert m.dof_damping[dof] == approx(v["damping"])
+        assert m.dof_frictionloss[dof] == approx(v["friction"])
+        assert m.dof_armature[dof] == approx(v["armature"])
+        assert m.actuator_delay[a] == approx(v["delay"])
+        assert m.numeric(f"sim2servo_acceleration_{name}").data[0] == approx(v["acceleration"])
+
+
+def test_export_matches_actuatorid(tmp_path):
+    sim = pytest.importorskip("actuatorid.sim")
+    sim2servo.export(VALUES, MODEL, tmp_path / "ours.xml")
+    ours = mujoco.MjModel.from_xml_path(str(tmp_path / "ours.xml"))
+    sim.write_calibrated(MODEL, tmp_path / "theirs.xml", VALUES)
+    theirs = mujoco.MjModel.from_xml_path(str(tmp_path / "theirs.xml"))
+    for field in ("actuator_gainprm", "actuator_biasprm", "actuator_forcerange", "actuator_delay",
+                  "actuator_history", "dof_damping", "dof_frictionloss", "dof_armature"):
+        assert (getattr(ours, field) == getattr(theirs, field)).all(), field
+
+
+def test_export_rejects_a_probe_file(tmp_path):
+    Robot("so101").probe(steps=2, hold=0.5, hz=250, out=tmp_path / "p.toml")
+    with pytest.raises(ValueError, match="not the actuator delay"):
+        sim2servo.export(tmp_path / "p.toml", MODEL, tmp_path / "out.xml")
 
 
 def test_cli(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert cli.main(["probe", "--robot", "so101", "--steps", "2", "--hold", "0.5"]) == 0
-    assert cli.main(["export", "--from", "probe.toml", "--to", "mujoco"]) == 0
-    assert Path("so101_beam_delay.xml").exists()
+    assert cli.main(["export", "--from", str(VALUES), "--to", "mujoco", "--model", str(MODEL),
+                     "--out", "cal.xml"]) == 0
+    assert Path("cal.xml").exists()
+    assert cli.main(["export", "--from", "probe.toml", "--model", str(MODEL), "--out", "x.xml"]) == 1
     assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "1"]) == 0
     assert "50 ticks" in capsys.readouterr().out
     assert cli.main(["run", "--robot", "so101", "--policy", "missing.onnx"]) == 1

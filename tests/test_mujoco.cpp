@@ -73,6 +73,55 @@ TEST_CASE("export writes the delay into the MuJoCo model, and the sim then shows
   fs::remove(out);
 }
 
+TEST_CASE("export_actuatorid writes fitted values with ActuatorID's mapping") {
+  const fs::path out = fs::temp_directory_path() / "sim2servo_test_actuatorid.xml";
+  sim2servo::ActuatorValues wrist;
+  wrist.joint = "wrist_flex";
+  wrist.kp = 21.8;
+  wrist.kv = 0.9;
+  wrist.damping = 0.33;
+  wrist.friction = 0.25;
+  wrist.limit = 1.3;
+  wrist.delay = 0.0061;
+  wrist.armature = 0.0164;
+  wrist.acceleration = 39.0;
+  sim2servo::ActuatorValues other = wrist;
+  other.joint = "not_in_model";
+  const auto done =
+      sim2servo::export_actuatorid(kRoot / "robots/models/so101_beam.xml", out, {wrist, other});
+  REQUIRE(done == std::vector<std::string>{"wrist_flex"});
+
+  std::array<char, 1024> error{};
+  mjModel* m = mj_loadXML(out.string().c_str(), nullptr, error.data(), 1024);
+  REQUIRE(m != nullptr);
+  const int a = mj_name2id(m, mjOBJ_ACTUATOR, "wrist_flex");
+  const int dof = m->jnt_dofadr[mj_name2id(m, mjOBJ_JOINT, "wrist_flex")];
+  CHECK(m->actuator_gainprm[a * mjNGAIN] == Approx(21.8));
+  CHECK(m->actuator_biasprm[a * mjNBIAS + 1] == Approx(-21.8));
+  CHECK(m->actuator_biasprm[a * mjNBIAS + 2] == Approx(-0.9));
+  CHECK(m->actuator_forcerange[2 * a] == Approx(-1.3));
+  CHECK(m->actuator_forcerange[2 * a + 1] == Approx(1.3));
+  CHECK(m->actuator_forcelimited[a] == 1);
+  CHECK(m->actuator_delay[a] == Approx(0.0061));
+  CHECK(m->actuator_history[2 * a] == 5);  // ceil(6.1 ms / 2 ms) + 1
+  CHECK(m->dof_damping[dof] == Approx(0.33));
+  CHECK(m->dof_frictionloss[dof] == Approx(0.25));
+  CHECK(m->dof_armature[dof] == Approx(0.0164));
+  const int acc = mj_name2id(m, mjOBJ_NUMERIC, "sim2servo_acceleration_wrist_flex");
+  REQUIRE(acc >= 0);
+  CHECK(m->numeric_data[m->numeric_adr[acc]] == Approx(39.0));
+  // Joints without values keep the model's own.
+  const int pan = mj_name2id(m, mjOBJ_ACTUATOR, "shoulder_pan");
+  CHECK(m->actuator_gainprm[pan * mjNGAIN] == Approx(20.0));
+  CHECK(m->actuator_delay[pan] == 0.0);
+  mj_deleteModel(m);
+
+  CHECK_THROWS_AS(
+      sim2servo::export_actuatorid(kRoot / "robots/models/so101_beam.xml", out, {other}),
+      std::runtime_error);
+  fs::remove(out);
+}
+
 TEST_CASE("MujocoBus rejects a config that does not match the model") {
   auto config = so101();
   config.joints[0].name = "no_such_joint";

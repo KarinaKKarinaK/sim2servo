@@ -121,6 +121,18 @@ NB_MODULE(_core, m) {
           },
           "joint"_a, "amplitude"_a, "steps"_a, "hold_s"_a, "rate_hz"_a);
 
+  nb::class_<sim2servo::ActuatorValues>(m, "ActuatorValues")
+      .def(nb::init<>())
+      .def_rw("joint", &sim2servo::ActuatorValues::joint)
+      .def_rw("kp", &sim2servo::ActuatorValues::kp)
+      .def_rw("kv", &sim2servo::ActuatorValues::kv)
+      .def_rw("damping", &sim2servo::ActuatorValues::damping)
+      .def_rw("friction", &sim2servo::ActuatorValues::friction)
+      .def_rw("limit", &sim2servo::ActuatorValues::limit)
+      .def_rw("delay", &sim2servo::ActuatorValues::delay)
+      .def_rw("armature", &sim2servo::ActuatorValues::armature)
+      .def_rw("acceleration", &sim2servo::ActuatorValues::acceleration);
+
   m.def(
       "export_delay",
       [](const std::string& model_in, const std::string& model_out, double delay, double range_min,
@@ -136,6 +148,20 @@ NB_MODULE(_core, m) {
 #endif
       },
       "model_in"_a, "model_out"_a, "delay"_a, "range_min"_a, "range_max"_a);
+  m.def(
+      "export_actuatorid",
+      [](const std::string& model_in, const std::string& model_out,
+         const std::vector<sim2servo::ActuatorValues>& values) {
+#ifdef SIM2SERVO_HAS_MUJOCO
+        return sim2servo::export_actuatorid(model_in, model_out, values);
+#else
+        (void)model_in;
+        (void)model_out;
+        (void)values;
+        throw std::runtime_error("sim2servo was built without MuJoCo");
+#endif
+      },
+      "model_in"_a, "model_out"_a, "values"_a);
   m.def(
       "delay_snippet",
       [](double delay, double range_min, double range_max, double timestep) {

@@ -73,13 +73,34 @@ Limits:
 
 ## MuJoCo export
 
-`export_delay` loads the model with MuJoCo's spec API (`mj_parseXML`), sets `delay` and `nsample` on
-each actuator, adds `<numeric name="sim2servo_delay_range" data="min max"/>`, compiles to check the
-result, and saves with `mj_saveXML`. `nsample` is sized for the top of the range,
-`ceil(max / timestep) + 2`, so a trainer can change `model.actuator_delay` per episode within the
-range without recompiling. `examples/beam/train.py` does that when the range is present.
+`sim2servo export --from my_arm.toml --model in.xml --out out.xml` reads ActuatorID's values file
+(one `[[joint]]` table per joint) in Python and calls `export_actuatorid`
+(core/src/mujoco_export.cpp). It loads the model with MuJoCo's spec API, applies the mapping of
+ActuatorID's `actuatorid.sim.apply_values`, compiles to check, and saves with `mj_saveXML`. Each
+actuator whose target joint has values gets:
 
-`delay_snippet` gives the same values as text for models that are generated rather than edited.
+| ActuatorID | MuJoCo |
+|---|---|
+| `kp` | actuator `gainprm[0]`, `biasprm[1] = -kp` |
+| `kv` | actuator `biasprm[2] = -kv` |
+| `limit` | actuator `forcerange = [-limit, limit]`, `forcelimited` |
+| `delay` | actuator `delay`, `nsample = ceil(delay / timestep) + 1` (only if delay > 0) |
+| `damping` | joint `damping` |
+| `friction` | joint `frictionloss` |
+| `armature` | joint `armature` |
+| `acceleration` | not a MuJoCo field: `<numeric name="sim2servo_acceleration_<joint>">` |
+
+`kp_load` (load-dependent gain) and `heldout_mrad` (fit score) are not written; ActuatorID's own
+MuJoCo export leaves them out too. MuJoCo writes numbers with 6 significant digits, so values come
+back rounded to that; the output loads to the same model as ActuatorID's `write_calibrated`
+(`test_export_matches_actuatorid`, run when `actuatorid` is importable). Like ActuatorID's copy,
+write the output next to the input if the model references meshes by relative path.
+
+The actuators must be position actuators (gain and bias as `<position>` sets them), as ActuatorID
+assumes. Isaac Lab and mjlab configs are ActuatorID's job (`actuatorid-export`).
+
+`export_delay` and `delay_snippet` still exist in C++ and the bindings for writing a known delay
+(tests use them), but the CLI no longer writes probe results into a model.
 
 ## Buses
 

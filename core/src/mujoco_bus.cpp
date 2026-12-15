@@ -2,9 +2,14 @@
 
 #include <mujoco/mujoco.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <deque>
+#include <limits>
 #include <stdexcept>
+
+#include "sim2servo/mujoco_export.hpp"
 
 namespace sim2servo {
 
@@ -54,6 +59,11 @@ struct MujocoBus::Impl {
   std::vector<int> actuator;
   std::vector<int> sensor_adr;
   std::deque<Pending> pending;
+  // Commands as written; ctrl is the command after the acceleration ramp, where a joint has one.
+  std::vector<double> command;
+  std::vector<double> acceleration;  // rad/s^2, inf: none
+  std::vector<double> ramp_goal;
+  std::vector<double> ramp_speed;
   double command_delay = 0.0;
   SimClock sim_clock{*this};
   RealtimeClock realtime_clock{*this};
@@ -70,7 +80,30 @@ struct MujocoBus::Impl {
   }
 
   void apply(const std::vector<double>& goal) {
-    for (std::size_t j = 0; j < goal.size(); ++j) data->ctrl[actuator[j]] = goal[j];
+    command = goal;
+    update_ctrl(false);
+  }
+
+  // The servo firmware's acceleration ramp, as ActuatorID's FirmwareRamp: the goal moves toward the
+  // command as fast as it can while still able to stop on it, never accelerating faster than the
+  // limit. Advanced by one physics step when `step` is set.
+  void update_ctrl(bool step) {
+    const double h = model->opt.timestep;
+    for (std::size_t j = 0; j < command.size(); ++j) {
+      const double a = acceleration[j];
+      if (!std::isfinite(a)) {
+        data->ctrl[actuator[j]] = command[j];
+        continue;
+      }
+      if (step) {
+        const double gap = command[j] - ramp_goal[j];
+        const double wanted =
+            std::copysign(std::min(std::sqrt(2.0 * a * std::abs(gap)), std::abs(gap) / h), gap);
+        ramp_speed[j] += std::clamp(wanted - ramp_speed[j], -a * h, a * h);
+        ramp_goal[j] += ramp_speed[j] * h;
+      }
+      data->ctrl[actuator[j]] = ramp_goal[j];
+    }
   }
 
   void step_until(double t) {
@@ -80,6 +113,7 @@ struct MujocoBus::Impl {
         apply(pending.front().goal);
         pending.pop_front();
       }
+      update_ctrl(true);
       mj_step(model, data);
     }
   }
@@ -113,6 +147,23 @@ MujocoBus::MujocoBus(const RobotConfig& config, MujocoBusOptions options)
     impl_->actuator.push_back(act);
     impl_->data->qpos[m->jnt_qposadr[joint]] = j.home;
     impl_->data->ctrl[act] = j.home;
+    impl_->command.push_back(j.home);
+    impl_->ramp_goal.push_back(j.home);
+    impl_->ramp_speed.push_back(0.0);
+    // Acceleration limit from `sim2servo export` (MuJoCo has no field for it).
+    const int numeric = mj_name2id(m, mjOBJ_NUMERIC, (kAccelerationPrefix + j.name).c_str());
+    impl_->acceleration.push_back(numeric >= 0 && m->numeric_size[numeric] >= 1
+                                      ? m->numeric_data[m->numeric_adr[numeric]]
+                                      : std::numeric_limits<double>::infinity());
+  }
+  // Fill each delayed actuator's history with its starting command. Without this MuJoCo feeds
+  // zeros until the first real command is old enough, and the arm drops toward zero for the
+  // length of the delay (ActuatorID's sim.prime does the same).
+  for (int i = 0; i < m->nu; ++i) {
+    const int samples = m->actuator_history[2 * i];
+    if (samples <= 0) continue;
+    const std::vector<mjtNum> values(static_cast<std::size_t>(samples), impl_->data->ctrl[i]);
+    mj_initCtrlHistory(m, impl_->data, i, nullptr, values.data());
   }
   for (const std::string& name : config.sensor_names()) {
     const int sensor = mj_name2id(m, mjOBJ_SENSOR, name.c_str());

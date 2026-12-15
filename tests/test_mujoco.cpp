@@ -1,10 +1,12 @@
 #include <mujoco/mujoco.h>
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <filesystem>
+#include <limits>
 #include <sstream>
 
 #include "sim2servo/log.hpp"
@@ -120,6 +122,69 @@ TEST_CASE("export_actuatorid writes fitted values with ActuatorID's mapping") {
       sim2servo::export_actuatorid(kRoot / "robots/models/so101_beam.xml", out, {other}),
       std::runtime_error);
   fs::remove(out);
+}
+
+TEST_CASE("MujocoBus runs a model calibrated from ActuatorID values") {
+  const fs::path dir = fs::temp_directory_path();
+  sim2servo::ActuatorValues v;
+  v.joint = "wrist_flex";
+  v.kp = 21.8;
+  v.kv = 0.9;
+  v.damping = 0.33;
+  v.friction = 0.25;
+  v.limit = 1.3;
+  v.delay = 0.020;
+  v.armature = 0.0164;
+  v.acceleration = 39.0;
+  const fs::path model = kRoot / "robots/models/so101_beam.xml";
+  sim2servo::export_actuatorid(model, dir / "sim2servo_test_ramped.xml", {v});
+  v.acceleration = std::numeric_limits<double>::infinity();
+  sim2servo::export_actuatorid(model, dir / "sim2servo_test_plain.xml", {v});
+
+  struct Move {
+    double held, early, late;  // held: largest distance from home while holding
+  };
+  auto step = [&](const fs::path& calibrated) {
+    auto config = so101();
+    config.sim_model = calibrated;
+    std::size_t w = 0;
+    while (config.joints[w].name != "wrist_flex") ++w;
+    config.joints[w].home = 0.5;
+    sim2servo::MujocoBus bus(config);
+    sim2servo::Reading r;
+    // Holding: the primed delay buffer keeps the joint at home from the first step.
+    double worst = 0.0;
+    for (int k = 1; k <= 50; ++k) {
+      bus.clock().sleep_until(0.002 * k);
+      bus.read(r);
+      worst = std::max(worst, std::abs(r.position[w] - 0.5));
+    }
+    const double before = r.position[w];
+    Move move{worst, 0.0, 0.0};
+    std::vector<double> goal;
+    for (const auto& j : config.joints) goal.push_back(j.home);
+    goal[w] = 0.7;
+    bus.write(goal);
+    bus.clock().sleep_until(0.16);
+    bus.read(r);
+    move.early = r.position[w] - before;
+    bus.clock().sleep_until(1.5);
+    bus.read(r);
+    move.late = r.position[w] - before;
+    return move;
+  };
+  const Move ramped = step(dir / "sim2servo_test_ramped.xml");
+  const Move plain = step(dir / "sim2servo_test_plain.xml");
+
+  CHECK(ramped.held < 0.01);
+  CHECK(plain.held < 0.01);
+  // 60 ms after the step: 20 ms delay, then at most a 39 rad/s^2 ramp for 40 ms.
+  CHECK(ramped.early < 0.5 * 39.0 * 0.04 * 0.04 + 0.005);
+  CHECK(plain.early > ramped.early + 0.02);
+  CHECK(ramped.late == Approx(0.2).margin(0.03));
+  CHECK(plain.late == Approx(0.2).margin(0.03));
+  fs::remove(dir / "sim2servo_test_ramped.xml");
+  fs::remove(dir / "sim2servo_test_plain.xml");
 }
 
 TEST_CASE("MujocoBus rejects a config that does not match the model") {

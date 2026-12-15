@@ -85,6 +85,8 @@ def test_cli(tmp_path, monkeypatch, capsys):
                      "--out", "cal.xml"]) == 0
     assert Path("cal.xml").exists()
     assert cli.main(["export", "--from", "probe.toml", "--model", str(MODEL), "--out", "x.xml"]) == 1
+    assert cli.main(["run", "--robot", "so101", "--model", "cal.xml", "--policy", str(POLICY),
+                     "--duration", "1"]) == 0
     assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "1"]) == 0
     assert "50 ticks" in capsys.readouterr().out
     assert cli.main(["run", "--robot", "so101", "--policy", "missing.onnx"]) == 1

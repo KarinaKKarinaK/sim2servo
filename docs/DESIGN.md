@@ -108,7 +108,13 @@ assumes. Isaac Lab and mjlab configs are ActuatorID's job (`actuatorid-export`).
 radians per second in the joint frame of the YAML; offset and sign conversion live in `units.hpp`.
 
 - `MujocoBus` maps each YAML joint to a MuJoCo joint and actuator of the same name, starts from the
-  `home` keyframe if present, and can add a transport delay to writes for testing.
+  `home` keyframe if present, and can add a transport delay to writes for testing. A model from
+  `export` loads like any other (`run --model`, `probe --model`, `Robot(..., model=...)`, or
+  `sim.model` in the YAML). At start, each delayed actuator's history is filled with its home
+  command, as ActuatorID's `sim.prime` does; otherwise MuJoCo feeds zeros for the length of the
+  delay and the arm drops. A joint with a `sim2servo_acceleration_<joint>` numeric has its command
+  ramped every physics step at that limit, the same update as ActuatorID's `FirmwareRamp`, before
+  MuJoCo's actuator delay.
 - `FeetechBus` wraps Feetech's FTServo_Linux SDK (MIT, fetched at a pinned commit and checksum):
   one sync read of position and speed (4 bytes from address 56) and one sync write of goal positions
   per tick. A failed read throws, which stops the run. Linux only, untested on hardware.

@@ -25,6 +25,11 @@ struct MujocoBusOptions {
 // their YAML home positions. By default simulated time is the clock: sleep_until() steps the
 // physics, so a run is deterministic and faster than real time. Loop periods that are not a
 // multiple of the physics timestep jitter by up to one timestep.
+//
+// A model calibrated by `sim2servo export` (ActuatorID values) loads like any other. Two things
+// beyond plain MuJoCo: delayed actuators start with their history filled with the home command,
+// and a joint with a numeric "sim2servo_acceleration_<joint>" has its commands ramped at that
+// acceleration limit every physics step, as the servo firmware does.
 class MujocoBus final : public Bus {
  public:
   MujocoBus(const RobotConfig& config, MujocoBusOptions options = {});

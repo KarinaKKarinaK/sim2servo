@@ -18,11 +18,12 @@ actuator values go straight back into the simulator.
 </div>
 
 <p align="center"><img src="docs/beam_demo.gif" width="960" alt="Two SO-101 arms in MuJoCo balancing a ball on a beam held in the gripper"></p>
-<p align="center">Beam policies trained on stock (left) and ActuatorID-calibrated (right) actuator values, both run
-through the sim2servo loop on the calibrated model, which stands in for the real arm until the v0.1 hardware run.</p>
+<p align="center">Two 5-gain beam controllers, one tuned on stock and one on ActuatorID-calibrated actuator values,
+both run through the sim2servo loop on the calibrated model.</p>
 <p align="center"><img src="docs/beam_results.png" width="760" alt="Ball position against time for both policies, and RMS ball error from six starts"></p>
-<p align="center">Same run, and six ball starts: the stock-trained policy never settles within 2 cm (0/6, RMS 4.1 cm),
-the calibrated one always does (6/6, RMS 0.9 cm). Made by <a href="docs/make_demo.py">docs/make_demo.py</a>.</p>
+<p align="center">On the calibrated model the stock-tuned controller never settles within 2 cm (0/6, RMS 4.1 cm) and the
+calibrated one always does (6/6, RMS 0.9 cm). On the stock model the result reverses. The actuator values change which
+controller works; a gain on the real arm is not shown yet and is the v0.1 test. Made by <a href="docs/make_demo.py">docs/make_demo.py</a>.</p>
 
 ## Why
 

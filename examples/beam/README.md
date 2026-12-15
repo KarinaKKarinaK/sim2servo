@@ -27,7 +27,11 @@ Robot file: [so101_beam.yaml](so101_beam.yaml) (home pose with the gripper level
 the stock-trained policy keeps the ball 2 to 6 cm off centre and never settles (RMS 4.1 cm over the
 last 5 s); the calibrated one holds it within 1.3 cm every time (RMS 0.9 cm). Neither drops the
 ball. The calibrated values have far lower servo stiffness, more joint friction and the firmware's
-acceleration ramp; a policy trained without them settles into an off-centre wobble.
+acceleration ramp; a policy trained without them settles into an off-centre wobble. Scored on the stock
+model instead, the result reverses (the calibrated-tuned controller drops the ball), and on models neither
+was tuned on neither settles reliably. So this shows that the actuator values matter, not which one
+transfers to the real arm; that is the v0.1 hardware test. Policies are 5-gain linear controllers tuned
+by cross-entropy search.
 
 To train with a measured delay, export it into a copy of the model and train on that:
 

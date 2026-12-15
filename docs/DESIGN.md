@@ -156,3 +156,26 @@ radians per second in the joint frame of the YAML; offset and sign conversion li
 with fixed input `[1, n]` and output `[1, m]`. `PolicyController` builds the observation from the
 YAML inputs (`position:`, `velocity:`, `action:`, `sensor:`) and maps the action to goals:
 `home + action_scale * action`, clamped to the joint limits.
+
+## ROS 2 (ros2_control)
+
+`ros2/sim2servo_ros` puts a `Bus` behind ros2_control. It adds the core with `add_subdirectory`
+and links it statically; MuJoCo and ONNX Runtime are installed next to the plugin.
+
+- `Sim2servoSystem` (`hardware_interface::SystemInterface`) owns one `Bus`, chosen by the URDF
+  hardware param `bus`. The URDF joints must be the YAML joints; order may differ and is mapped by
+  name. Per joint it exports a `position` command and `position` and `velocity` states. With
+  MujocoBus each `sensor:<name>` policy input is also a state interface `<name>/value`; the
+  hardware buses have none, so the beam policy runs in simulation only, as with `run`.
+- `read()` is `Bus::read`; `write()` is `Bus::write` with every goal clamped to the YAML limits,
+  and the measured position for a joint with no command yet (NaN). On activation the commands are
+  set to the measured positions.
+- Timing belongs to the controller manager, not `run_loop`. With MujocoBus, `read()` first steps
+  the physics by the controller manager period, so simulated time follows the wall clock. On
+  hardware the loop timing is the controller manager's; sim2servo's timing claims do not carry over.
+- The tick log uses `t_read` (midpoint of `Bus::read`) and `t_write` (after `Bus::write`) from
+  MujocoBus's clock or a steady clock, the same columns as `run`. Rows are reserved at activation
+  (`log_max_ticks`, default 100000) and written on deactivate or unload, never inside `read`/`write`.
+- `PolicyController` (`controller_interface::ControllerInterface`) wraps
+  `sim2servo::PolicyController`: it builds a `Reading` from the state interfaces, calls `update`,
+  and writes the goals to the position commands at the controller's `update_rate`.

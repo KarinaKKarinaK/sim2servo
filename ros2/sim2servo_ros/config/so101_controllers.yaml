@@ -1,0 +1,15 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz; with MujocoBus the physics advances one period per cycle
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    beam_policy_controller:
+      type: sim2servo_ros/PolicyController
+
+beam_policy_controller:
+  ros__parameters:
+    update_rate: 50  # policy rate in Hz, as rate_hz in robots/so101.yaml
+    robot_config: robots/so101.yaml  # relative paths resolve against the sim2servo_ros share dir
+    policy: examples/beam/beam.onnx

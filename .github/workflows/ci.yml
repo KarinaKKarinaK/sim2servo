@@ -63,3 +63,12 @@ jobs:
           python -c "import sim2servo; print(sim2servo.__version__, sim2servo._core.has_onnx)"
           python -m pytest -q "$GITHUB_WORKSPACE/python/tests"
           sim2servo run --robot so101 --policy "$GITHUB_WORKSPACE/examples/beam/beam.onnx" --duration 2
+
+  ros2:
+    name: ROS 2 Jazzy package
+    runs-on: ubuntu-latest
+    container: ros:jazzy-ros-base
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and launch test (MujocoBus, beam policy)
+        run: bash ros2/ci.sh

@@ -1,0 +1,43 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "sim2servo/bus.hpp"
+#include "sim2servo/clock.hpp"
+#include "sim2servo/config.hpp"
+
+namespace sim2servo {
+
+struct MujocoBusOptions {
+  // Extra transport delay added to every write, in seconds, on top of any actuator delay in the
+  // model. Used to test that probe recovers a known delay.
+  double command_delay = 0.0;
+};
+
+// Bus backed by a MuJoCo model. Each configured joint needs a joint and an actuator of the same
+// name. The run starts from the keyframe "home" if the model has one, with the joints set to
+// their YAML home positions. Simulated time is the clock: sleep_until() steps the physics, so a run is deterministic and
+// faster than real time. Loop periods that are not a multiple of the physics timestep jitter by
+// up to one timestep.
+class MujocoBus final : public Bus {
+ public:
+  MujocoBus(const RobotConfig& config, MujocoBusOptions options = {});
+  ~MujocoBus() override;
+  MujocoBus(const MujocoBus&) = delete;
+  MujocoBus& operator=(const MujocoBus&) = delete;
+  MujocoBus(MujocoBus&&) = delete;
+  MujocoBus& operator=(MujocoBus&&) = delete;
+
+  [[nodiscard]] std::size_t num_joints() const override;
+  void read(Reading& out) override;
+  void write(const std::vector<double>& goal) override;
+  [[nodiscard]] Clock& clock();
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace sim2servo

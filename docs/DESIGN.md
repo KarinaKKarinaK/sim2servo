@@ -21,7 +21,12 @@ not set up yet; it matters on the Pi Zero 2W and is part of the v0.2 timing work
 
 The loop never reads the system clock. It takes a `Clock`:
 
-- `SteadyClock`: `std::chrono::steady_clock`, zero at start. Used on hardware.
+- `SteadyClock`: `std::chrono::steady_clock`, zero at start. Used on hardware. On Linux
+  `sleep_until` calls `clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME)`, so the wake-up time is the
+  deadline itself even if the thread is preempted before it goes to sleep; macOS uses
+  `std::this_thread::sleep_until`. `SteadyClock(spin_s)` sleeps until `spin_s` before the deadline
+  and busy-waits the rest (try 200e-6). Off by default: it trades one busy core for less wake-up
+  jitter.
 - MujocoBus's sim clock: `now()` is `mjData::time`, `sleep_until(t)` steps the physics until `t`.
   A simulated run is deterministic and faster than real time. Periods that are not a multiple of the
   physics timestep jitter by up to one timestep.

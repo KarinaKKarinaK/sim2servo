@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -131,4 +132,22 @@ TEST_CASE("the loop does not allocate once it is running") {
   CHECK(result.log.sensors.size() == 1000 * 2);
   CHECK(result.log.sensors.capacity() == 1000 * 2);
   CHECK(result.log.position.capacity() == 1000 * 3);
+}
+
+TEST_CASE("SteadyClock never wakes before an absolute deadline, with or without the spin") {
+  for (const double spin : {0.0, 200e-6}) {
+    sim2servo::SteadyClock clock(spin);
+    const double t0 = clock.now();
+    double worst_late = 0.0;
+    for (int k = 1; k <= 20; ++k) {
+      const double deadline = t0 + k * 0.002;
+      clock.sleep_until(deadline);
+      const double late = clock.now() - deadline;
+      CHECK(late >= 0.0);
+      worst_late = std::max(worst_late, late);
+    }
+    UNSCOPED_INFO("spin " << spin * 1e6 << " us: worst wake-up lateness " << worst_late * 1e6
+                          << " us");
+    clock.sleep_until(clock.now() - 1.0);  // a deadline in the past returns at once
+  }
 }

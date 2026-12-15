@@ -10,7 +10,7 @@ video comes with v0.1.
 
 ```bash
 sim2servo run    --robot so101 --port /dev/ttyACM0 --policy beam.onnx   # fixed-rate loop, logs run.csv
-actuatorid-calibrate run1.csv run2.csv run3.csv --out my_arm            # ActuatorID fits the servos
+sim2servo calibrate --logs runs/ --out my_arm   # runs actuatorid-calibrate (pip install actuatorid)
 sim2servo export --from my_arm.toml --to mujoco --model so101.xml --out so101_cal.xml
 sim2servo run    --robot so101 --model so101_cal.xml --policy beam.onnx # same loop, calibrated sim
 sim2servo probe  --robot so101 --port /dev/ttyACM0   # quick timing check: period, jitter, onset

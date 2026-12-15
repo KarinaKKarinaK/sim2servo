@@ -5,10 +5,12 @@
     sim2servo probe  --robot so101 --port /dev/ttyACM0   # quick check: loop timing, motion onset
 
 Without --port, probe and run use the robot's MuJoCo model (MujocoBus), or --model.
-my_arm.toml comes from ActuatorID (actuatorid-calibrate) fitted on run logs.
+my_arm.toml comes from ActuatorID fitted on run logs: `sim2servo calibrate --logs runs/` runs
+actuatorid-calibrate if the actuatorid package is installed.
 """
 
 import argparse
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -41,6 +43,19 @@ def _export(args):
     joints = export(args.source, args.model, out)
     print(f"calibrated {len(joints)} joints: {', '.join(joints)}")
     print(f"wrote {out}")
+
+
+def _calibrate(args):
+    logs = sorted(Path(args.logs).glob("*.csv"))
+    if len(logs) < 2:
+        raise ValueError(f"{args.logs}: need at least two run CSVs (the last one is kept out of the fit)")
+    if importlib.util.find_spec("actuatorid") is None:
+        raise RuntimeError("calibrate needs ActuatorID: pip install actuatorid "
+                           "(https://github.com/KarinaKKarinaK/ActuatorID.jl)")
+    from actuatorid.calibrate import main as actuatorid_calibrate
+
+    extra = ["--model", args.model] if args.model else []
+    return actuatorid_calibrate([*map(str, logs), "--out", args.out, *extra])
 
 
 def _run(args):
@@ -77,6 +92,12 @@ def main(argv=None):
     e.add_argument("--out", help="output XML (default: <model>_calibrated.xml next to the model)")
     e.set_defaults(func=_export)
 
+    c = sub.add_parser("calibrate", help="fit run logs with ActuatorID (needs the actuatorid package)")
+    c.add_argument("--logs", required=True, help="folder of run CSVs; sorted by name, the last is the test")
+    c.add_argument("--out", default="my_arm", help="path of ActuatorID's output files, without the ending")
+    c.add_argument("--model", help="MuJoCo XML: ActuatorID also writes a calibrated copy")
+    c.set_defaults(func=_calibrate)
+
     r = sub.add_parser("run", help="run an ONNX policy at a fixed rate")
     r.add_argument("--robot", required=True)
     r.add_argument("--policy", required=True)
@@ -89,11 +110,11 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     try:
-        args.func(args)
+        status = args.func(args)
     except (RuntimeError, ValueError, FileNotFoundError) as err:
         print(f"sim2servo: {err}", file=sys.stderr)
         return 1
-    return 0
+    return status or 0
 
 
 if __name__ == "__main__":

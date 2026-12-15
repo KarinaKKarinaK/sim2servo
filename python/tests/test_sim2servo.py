@@ -90,3 +90,14 @@ def test_cli(tmp_path, monkeypatch, capsys):
     assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "1"]) == 0
     assert "50 ticks" in capsys.readouterr().out
     assert cli.main(["run", "--robot", "so101", "--policy", "missing.onnx"]) == 1
+
+
+def test_calibrate_without_actuatorid(tmp_path, monkeypatch, capsys):
+    import importlib.util
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None if name == "actuatorid" else real(name, *a))
+    for i in range(2):
+        Robot("so101").run(POLICY, hz=50, duration=0.5, log=tmp_path / f"run{i}.csv")
+    assert cli.main(["calibrate", "--logs", str(tmp_path)]) == 1
+    assert "pip install actuatorid" in capsys.readouterr().err
+    assert cli.main(["calibrate", "--logs", str(tmp_path / "empty")]) == 1

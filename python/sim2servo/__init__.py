@@ -54,7 +54,8 @@ class Robot:
             self._robot = _core.Robot.hardware(self.config, port)
 
     def run(self, policy, hz=None, duration=10.0, log=None):
-        """Run an ONNX policy at a fixed rate. Returns the result; writes a CSV if `log` is set."""
+        """Run an ONNX policy, or "excite" (small multisine around home, no policy file), at a
+        fixed rate. Returns the result; writes a CSV if `log` is set."""
         result = self._robot.run(str(policy), float(hz or self.config.rate_hz), float(duration))
         if log is not None:
             result.write_csv(str(log))

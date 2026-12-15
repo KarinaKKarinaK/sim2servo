@@ -27,6 +27,11 @@ struct PolicyIo {
   double action_scale = 1.0;
 };
 
+// The built-in excite controller (`run --policy excite`, see ExciteController).
+struct ExciteConfig {
+  double amplitude = 0.05;  // peak offset from home per joint, rad
+};
+
 struct RobotConfig {
   std::string name;
   std::string bus_type = "feetech";  // "feetech" or "dynamixel"
@@ -41,6 +46,7 @@ struct RobotConfig {
   std::filesystem::path sim_model;  // absolute after loading
   std::vector<JointConfig> joints;
   PolicyIo policy;
+  ExciteConfig excite;
 
   // Index of a joint by name; throws std::invalid_argument if absent.
   [[nodiscard]] std::size_t joint_index(const std::string& name) const;

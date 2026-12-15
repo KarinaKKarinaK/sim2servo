@@ -1,6 +1,7 @@
 """sim2servo command-line tool.
 
     sim2servo run    --robot so101 --policy beam.onnx     # run a policy at a fixed rate, log every tick
+    sim2servo run    --robot so101 --policy excite --port /dev/tty.usbmodem1  # log ActuatorID data
     sim2servo export --from my_arm.toml --to mujoco --model so101.xml --out so101_cal.xml
     sim2servo probe  --robot so101 --port /dev/ttyACM0   # quick check: loop timing, motion onset
 
@@ -98,9 +99,11 @@ def main(argv=None):
     c.add_argument("--model", help="MuJoCo XML: ActuatorID also writes a calibrated copy")
     c.set_defaults(func=_calibrate)
 
-    r = sub.add_parser("run", help="run an ONNX policy at a fixed rate")
+    r = sub.add_parser("run", help="run an ONNX policy (or excite) at a fixed rate")
     r.add_argument("--robot", required=True)
-    r.add_argument("--policy", required=True)
+    r.add_argument("--policy", required=True,
+                   help="ONNX file, or 'excite': small multisine around home on every joint "
+                        "(peak excite.amplitude from the robot YAML, default 0.05 rad)")
     r.add_argument("--port")
     r.add_argument("--model", help="MuJoCo XML instead of the robot's sim model, e.g. from export")
     r.add_argument("--hz", type=float, help="default: rate_hz from the robot YAML")

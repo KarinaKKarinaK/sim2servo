@@ -81,4 +81,18 @@ class PolicyController final : public Controller {
   std::vector<double> last_goal_;
 };
 
+// Needs no policy file and no inputs: moves every joint around home by a small multisine, so a
+// logged run (`run --policy excite`) gives ActuatorID data without sensors. Each joint gets the
+// sum of five sines from 0.25 to 2.6 Hz, each of amplitude config.excite.amplitude / 5, so the
+// offset never exceeds that amplitude. Phases differ per joint. The amplitude fades in over the
+// first second, so the run starts at home. Goals are clamped to the joint limits.
+class ExciteController final : public Controller {
+ public:
+  explicit ExciteController(const RobotConfig& config) : config_(config) {}
+  void update(double t, const Reading& reading, std::vector<double>& goal) override;
+
+ private:
+  const RobotConfig& config_;
+};
+
 }  // namespace sim2servo

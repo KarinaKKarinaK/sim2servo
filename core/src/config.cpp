@@ -109,6 +109,12 @@ RobotConfig parse_config(const std::string& yaml, const std::filesystem::path& b
     config.joints.push_back(j);
   }
 
+  if (const YAML::Node excite = root["excite"]) {
+    config.excite.amplitude = get<double>(excite, "amplitude", config.excite.amplitude);
+    if (!(config.excite.amplitude > 0.0 && config.excite.amplitude <= 0.5))
+      fail("excite.amplitude must be above 0 and at most 0.5 rad");
+  }
+
   if (const YAML::Node policy = root["policy"]) {
     config.policy.inputs = get<std::vector<std::string>>(policy, "inputs", {});
     config.policy.outputs = get<std::vector<std::string>>(policy, "outputs", {});

@@ -82,6 +82,10 @@ Robot Robot::hardware(RobotConfig config, const std::string& port) {
 
 LoopResult Robot::run(Policy& policy, double rate_hz, double duration_s) {
   PolicyController controller(*config_, policy);
+  return run(controller, rate_hz, duration_s);
+}
+
+LoopResult Robot::run(Controller& controller, double rate_hz, double duration_s) {
   maybe_setup_realtime(*config_);
   return run_loop(*bus_, *clock_, controller, config_->joint_names(), {rate_hz, duration_s});
 }

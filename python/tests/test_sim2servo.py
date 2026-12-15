@@ -25,6 +25,13 @@ def test_bundled_robots():
         sim2servo.robot_config_path("no_such_robot")
 
 
+def test_run_excite_needs_no_policy_file(tmp_path):
+    log = tmp_path / "excite.csv"
+    result = Robot("so101").run("excite", hz=50, duration=2.0, log=log)
+    assert result.ticks == 100
+    assert log.exists()
+
+
 def test_run_writes_an_actuatorid_log(tmp_path):
     log = tmp_path / "run.csv"
     result = Robot("so101").run(POLICY, hz=50, duration=2.0, log=log)

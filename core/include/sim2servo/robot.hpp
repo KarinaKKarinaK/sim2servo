@@ -24,6 +24,7 @@ class Robot {
   // With config.realtime, run and probe first call setup_realtime on the calling thread; a step
   // that is not permitted prints a warning and the run goes on.
   LoopResult run(Policy& policy, double rate_hz, double duration_s);
+  LoopResult run(Controller& controller, double rate_hz, double duration_s);
   ProbeResult probe(const ProbeOptions& options);
   [[nodiscard]] const RobotConfig& config() const { return *config_; }
 

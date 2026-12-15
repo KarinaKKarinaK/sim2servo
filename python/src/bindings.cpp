@@ -106,6 +106,11 @@ NB_MODULE(_core, m) {
           "run",
           [](sim2servo::Robot& robot, const std::string& policy_path, double rate_hz,
              double duration_s) {
+            if (policy_path == "excite") {
+              sim2servo::ExciteController excite(robot.config());
+              nb::gil_scoped_release release;
+              return robot.run(excite, rate_hz, duration_s);
+            }
             auto policy = sim2servo::load_onnx_policy(policy_path);
             nb::gil_scoped_release release;
             return robot.run(*policy, rate_hz, duration_s);

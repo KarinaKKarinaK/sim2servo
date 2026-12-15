@@ -92,6 +92,11 @@ v0.0. Everything works in simulation and CI (Ubuntu x86 and ARM, macOS): the loo
 policies, `probe`, `export`, `calibrate` and the beam example. Both servo buses are tested against
 fake servos at the packet level and have not driven real servos yet. The first hardware run is v0.1.
 
+Open Duck Mini (simulation): upstream's pretrained walking policy runs in MuJoCo through the
+sim2servo loop and walks forward about 0.9 m in 10 s without falling
+([examples/open_duck](examples/open_duck/README.md)). The model and policy are downloaded locally,
+not shipped. Not run on a real duck.
+
 Performance: in simulation on a laptop, a Python loop with absolute deadlines keeps time as well as
 the C++ loop ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)). The Pi Zero 2W comparison (v0.2) decides
 whether there is a performance case. Until then sim2servo makes no speed claim.

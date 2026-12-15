@@ -19,6 +19,7 @@ struct JointConfig {
 
 // Policy observation and action layout.
 // inputs:  "position:<joint>", "velocity:<joint>", "action:<joint>" (last goal), "sensor:<name>"
+//          "sensor:<name>[i]" is component i of a vector sensor (MuJoCo only; quote it in YAML)
 // outputs: joint names; goal = home + action_scale * action, clamped to the joint limits.
 struct PolicyIo {
   std::vector<std::string> inputs;

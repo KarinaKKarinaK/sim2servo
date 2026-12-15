@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <sstream>
 
@@ -257,4 +258,32 @@ TEST_CASE("a realtime MujocoBus keeps sim time in step with the wall clock") {
   REQUIRE(result.timing.ticks >= 5);
   CHECK(result.timing.period_mean >= 0.015);
   CHECK(result.log.t_write.back() <= 0.6);
+}
+
+TEST_CASE("MujocoBus reads one component of a vector sensor with name[i]") {
+  const fs::path xml = fs::temp_directory_path() / "sim2servo_test_vector_sensor.xml";
+  {
+    std::ofstream f(xml);
+    f << R"(<mujoco><worldbody><body pos="0.1 0.2 0.3"><joint name="j" type="hinge"/>
+      <geom size="0.01"/><site name="s" pos="0 0 0"/></body></worldbody>
+      <actuator><position name="j" joint="j" kp="1"/></actuator>
+      <sensor><framepos name="pos" objtype="site" objname="s"/></sensor></mujoco>)";
+  }
+  auto config = sim2servo::parse_config(
+      "name: t\njoints: [{name: j, id: 1}]\n"
+      "policy: {inputs: [\"sensor:pos[2]\", \"sensor:pos[0]\"], outputs: [j]}\n");
+  config.sim_model = xml;
+  {
+    sim2servo::MujocoBus bus(config);
+    sim2servo::Reading r;
+    bus.read(r);
+    REQUIRE(r.sensors.size() == 2);
+    CHECK(r.sensors[0] == Approx(0.3));
+    CHECK(r.sensors[1] == Approx(0.1));
+  }
+  config.policy.inputs = {"sensor:pos"};
+  CHECK_THROWS_AS(sim2servo::MujocoBus(config), std::runtime_error);  // not scalar
+  config.policy.inputs = {"sensor:pos[3]"};
+  CHECK_THROWS_AS(sim2servo::MujocoBus(config), std::runtime_error);  // no such component
+  fs::remove(xml);
 }

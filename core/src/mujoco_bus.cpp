@@ -165,12 +165,26 @@ MujocoBus::MujocoBus(const RobotConfig& config, MujocoBusOptions options)
     const std::vector<mjtNum> values(static_cast<std::size_t>(samples), impl_->data->ctrl[i]);
     mj_initCtrlHistory(m, impl_->data, i, nullptr, values.data());
   }
-  for (const std::string& name : config.sensor_names()) {
+  // "name" reads a scalar sensor, "name[i]" component i of a vector sensor (gyro, accelerometer).
+  for (const std::string& input : config.sensor_names()) {
+    std::string name = input;
+    int component = -1;
+    const auto open = input.find('[');
+    if (open != std::string::npos && input.back() == ']') {
+      name = input.substr(0, open);
+      const std::string index = input.substr(open + 1, input.size() - open - 2);
+      if (index.empty() || index.find_first_not_of("0123456789") != std::string::npos)
+        throw std::runtime_error("bad sensor component in '" + input + "'");
+      component = std::stoi(index);
+    }
     const int sensor = mj_name2id(m, mjOBJ_SENSOR, name.c_str());
     if (sensor < 0) throw std::runtime_error("MuJoCo model has no sensor '" + name + "'");
-    if (m->sensor_dim[sensor] != 1)
-      throw std::runtime_error("sensor '" + name + "' must be scalar");
-    impl_->sensor_adr.push_back(m->sensor_adr[sensor]);
+    if (component < 0 && m->sensor_dim[sensor] != 1)
+      throw std::runtime_error("sensor '" + name + "' is not scalar; use '" + name + "[i]'");
+    if (component >= m->sensor_dim[sensor])
+      throw std::runtime_error("sensor '" + name + "' has no component " +
+                               std::to_string(component));
+    impl_->sensor_adr.push_back(m->sensor_adr[sensor] + std::max(component, 0));
   }
   mj_forward(impl_->model, impl_->data);
 }

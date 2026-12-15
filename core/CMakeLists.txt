@@ -8,6 +8,7 @@ add_library(sim2servo_core
   src/probe.cpp
   src/realtime.cpp
   src/robot.cpp
+  src/serial_latency.cpp
   src/mujoco_snippet.cpp)
 add_library(sim2servo::core ALIAS sim2servo_core)
 target_include_directories(sim2servo_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

@@ -7,8 +7,10 @@
 
 #include <array>
 #include <cstdio>
+#include <iostream>
 #include <stdexcept>
 
+#include "sim2servo/serial_latency.hpp"
 #include "sim2servo/units.hpp"
 
 namespace sim2servo {
@@ -161,6 +163,10 @@ DynamixelBus::DynamixelBus(const RobotConfig& config, const std::string& port)
   if (!impl_->port->setBaudRate(config.baudrate)) {
     throw std::runtime_error("cannot set baud rate " + std::to_string(config.baudrate) + " on " +
                              port);
+  }
+  // After setBaudRate: the SDK reopens the port there.
+  for (const auto& line : reduce_serial_latency(port)) {
+    std::cerr << "sim2servo: " << port << ": " << line << "\n";
   }
   try {
     impl_->connect();

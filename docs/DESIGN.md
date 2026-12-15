@@ -166,6 +166,30 @@ radians per second in the joint frame of the YAML; offset and sign conversion li
   (sign, extended position below 0), sync write encoding and clamping, and errors for a missing
   reply, a bad CRC and a hardware error alert. Untested on hardware.
 
+## Serial latency
+
+A USB serial adapter buffers bytes before passing them on, which caps every read-write round trip.
+When FeetechBus or DynamixelBus opens a port on Linux it tries, best effort, to lower that, and
+logs each step to stderr (`reduce_serial_latency`, core/src/serial_latency.cpp):
+
+- FTDI adapters (`ttyUSB*`, driver `ftdi_sio`): sets
+  `/sys/bus/usb-serial/devices/ttyUSBx/latency_timer` from the default 16 ms to 1 ms. The file is
+  usually root-only, so make it permanent with a udev rule instead:
+
+  ```bash
+  echo 'ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}="1"' \
+    | sudo tee /etc/udev/rules.d/99-ftdi-latency.rules && sudo udevadm control --reload
+  # one-off, until unplugged:
+  echo 1 | sudo tee /sys/bus/usb-serial/devices/ttyUSB0/latency_timer
+  ```
+
+- Any tty: sets `ASYNC_LOW_LATENCY` with `TIOCSSERIAL` (what `setserial /dev/ttyUSB0 low_latency`
+  does). Drivers that do not support it, such as `cdc_acm` (`ttyACM*`), log "not supported"; that is
+  expected. CH34x adapters (the Waveshare board for the SO-101) have no `latency_timer`.
+
+USB full-speed polls every 1 ms, so expect about 1 to 2 ms per transaction whatever the settings.
+Also check the servos' Return Delay Time register.
+
 ## Policy
 
 `Policy` maps a float observation to a float action. `OnnxPolicy` runs ONNX Runtime on one thread

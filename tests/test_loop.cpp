@@ -1,10 +1,13 @@
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
 
 #include "alloc_counter.hpp"
 #include "sim2servo/loop.hpp"
 #include "sim2servo/realtime.hpp"
+#include "sim2servo/serial_latency.hpp"
 
 using Catch::Approx;
 using sim2servo::ManualClock;
@@ -166,4 +169,30 @@ TEST_CASE("setup_realtime warns instead of failing") {
   CHECK_FALSE(report.pinned);
   CHECK(report.warnings.empty());
 #endif
+}
+
+TEST_CASE("reduce_serial_latency is best effort and never throws") {
+  namespace fs = std::filesystem;
+  // A fake sysfs and a regular file standing in for the port: no real serial port is opened.
+  const fs::path dir = fs::temp_directory_path() / "sim2servo_serial_latency";
+  fs::remove_all(dir);
+  fs::create_directories(dir / "sysfs/ttyUSB7");
+  std::ofstream(dir / "sysfs/ttyUSB7/latency_timer") << "16\n";
+  std::ofstream(dir / "ttyUSB7") << "";
+  const auto lines = sim2servo::reduce_serial_latency((dir / "ttyUSB7").string(), dir / "sysfs");
+  int timer = 0;
+  std::ifstream(dir / "sysfs/ttyUSB7/latency_timer") >> timer;
+#if defined(__linux__)
+  REQUIRE(lines.size() == 2);
+  CHECK(lines[0] == "FTDI latency_timer 16 -> 1 ms");
+  CHECK(timer == 1);
+  CHECK(lines[1].rfind("ASYNC_LOW_LATENCY not supported", 0) == 0);  // not a tty
+  const auto missing = sim2servo::reduce_serial_latency((dir / "nope").string(), dir / "sysfs");
+  REQUIRE(missing.size() == 1);
+  CHECK(missing[0].rfind("ASYNC_LOW_LATENCY: cannot open", 0) == 0);
+#else
+  CHECK(lines.empty());  // no effect off Linux
+  CHECK(timer == 16);
+#endif
+  fs::remove_all(dir);
 }

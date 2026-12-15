@@ -6,8 +6,10 @@
 #include <unistd.h>
 
 #include <array>
+#include <iostream>
 #include <stdexcept>
 
+#include "sim2servo/serial_latency.hpp"
 #include "sim2servo/units.hpp"
 
 namespace sim2servo {
@@ -75,6 +77,9 @@ FeetechBus::FeetechBus(const RobotConfig& config, const std::string& port)
   if (!impl_->serial->begin(config.baudrate, port.c_str())) {
     impl_->serial.reset();
     throw std::runtime_error("cannot open " + port);
+  }
+  for (const auto& line : reduce_serial_latency(port)) {
+    std::cerr << "sim2servo: " << port << ": " << line << "\n";
   }
   try {
     impl_->connect();

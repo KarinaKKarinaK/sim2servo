@@ -139,6 +139,15 @@ TEST_CASE("FeetechBus pings every servo and enables torque") {
   }
 }
 
+TEST_CASE("FeetechBus switches every motor off when it is destroyed") {
+  const auto config = so101();
+  FakeBus fake = all_servos();
+  {
+    sim2servo::FeetechBus bus(config, fake);
+  }
+  for (u8 id = 1; id <= 6; ++id) CHECK(fake.servos[id].torque == 0);
+}
+
 TEST_CASE("FeetechBus names the servo that does not answer") {
   const auto config = so101();
   FakeBus fake = all_servos();

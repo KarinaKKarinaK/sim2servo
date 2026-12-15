@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "sim2servo/bus.hpp"
 #include "sim2servo/clock.hpp"
@@ -22,14 +23,20 @@ class Robot {
   static Robot hardware(RobotConfig config, const std::string& port);
 
   // With config.realtime, run and probe first call setup_realtime on the calling thread; a step
-  // that is not permitted prints a warning and the run goes on.
+  // that is not permitted prints a warning and the run goes on. On hardware both first move every
+  // joint from where it rests to its home pose over kHomeSeconds and afterwards back to where it
+  // rested; the bus switches the motors off when the robot is destroyed.
   LoopResult run(Policy& policy, double rate_hz, double duration_s);
   LoopResult run(Controller& controller, double rate_hz, double duration_s);
   ProbeResult probe(const ProbeOptions& options);
+  static constexpr double kHomeSeconds = 3.0;
   [[nodiscard]] const RobotConfig& config() const { return *config_; }
 
  private:
   Robot() = default;
+  void go_home();
+  void go_back();
+  std::vector<double> rest_;             // hardware: where the joints were before the first go_home
   std::unique_ptr<RobotConfig> config_;  // heap, so references held by the bus stay valid
   std::unique_ptr<Bus> bus_;
   std::unique_ptr<Clock> owned_clock_;

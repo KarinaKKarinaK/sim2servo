@@ -54,6 +54,7 @@ struct FeetechBus::Impl {
   SMS_STS* sms = nullptr;
   bool sync_read = false;
   std::vector<u8> ids;
+  std::vector<u8> enabled;  // servos whose torque this bus switched on
   std::vector<s16> goal_ticks;
   std::vector<u16> speed;  // 0: no speed limit
   std::vector<u8> acc;     // 0: no acceleration limit
@@ -64,8 +65,10 @@ struct FeetechBus::Impl {
   Impl& operator=(const Impl&) = delete;
   Impl(Impl&&) = delete;
   Impl& operator=(Impl&&) = delete;
-  // Also runs when the constructor throws, so a failed ping still closes the port.
+  // Also runs when the constructor throws, so a failed ping still closes the port. Switches off
+  // every motor it switched on, so the arm is never left holding a pose after the program ends.
   ~Impl() {
+    for (const u8 id : enabled) sms->EnableTorque(id, 0);
     if (sync_read) sms->syncReadEnd();
     if (serial) serial->close_port();
   }
@@ -82,6 +85,7 @@ struct FeetechBus::Impl {
         throw std::runtime_error("servo " + std::to_string(id) + " did not answer");
       }
       sms->EnableTorque(id, 1);
+      enabled.push_back(id);
     }
     sms->syncReadBegin(static_cast<u8>(n), kReadBytes, kReadTimeoutMs);
     sync_read = true;

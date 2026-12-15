@@ -296,6 +296,15 @@ TEST_CASE("DynamixelBus pings, reads the profile and enables torque without touc
                                                    ContainsSubstring("total time 800 ms"));
 }
 
+TEST_CASE("DynamixelBus switches every motor off when it is destroyed") {
+  const auto config = koch();
+  FakePort fake = all_servos();
+  {
+    sim2servo::DynamixelBus bus(config, fake);
+  }
+  for (std::uint8_t id = 1; id <= 6; ++id) CHECK(fake.servos[id].get(64, 1) == 0);
+}
+
 TEST_CASE("DynamixelBus names the servo that does not answer or is not in a position mode") {
   const auto config = koch();
   FakePort fake = all_servos();

@@ -84,8 +84,13 @@ struct DynamixelBus::Impl {
   Impl& operator=(const Impl&) = delete;
   Impl(Impl&&) = delete;
   Impl& operator=(Impl&&) = delete;
-  // Also runs when the constructor throws, so a failed ping still closes the port.
+  // Also runs when the constructor throws, so a failed ping still closes the port. Switches off
+  // every motor it switched on, so the arm is never left holding a pose after the program ends.
   ~Impl() {
+    std::uint8_t error = 0;
+    for (const auto& p : profiles) {
+      packet->write1ByteTxRx(port, static_cast<std::uint8_t>(p.id), kTorqueEnable, 0, &error);
+    }
     if (owned_port) owned_port->closePort();
   }
 

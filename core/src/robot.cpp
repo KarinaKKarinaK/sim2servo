@@ -1,5 +1,6 @@
 #include "sim2servo/robot.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
@@ -17,6 +18,29 @@
 #endif
 
 namespace sim2servo {
+
+namespace {
+
+// Moves every joint from where it is to `target` in a straight line over `duration` seconds.
+class MoveTo final : public Controller {
+ public:
+  MoveTo(std::vector<double> target, double duration)
+      : target_(std::move(target)), duration_(duration) {}
+  void update(double t, const Reading& reading, std::vector<double>& goal) override {
+    if (start_.empty()) start_ = reading.position;
+    const double a = std::min(1.0, t / duration_);
+    for (std::size_t j = 0; j < goal.size(); ++j)
+      goal[j] = start_[j] + a * (target_[j] - start_[j]);
+  }
+  [[nodiscard]] const std::vector<double>& start() const { return start_; }
+
+ private:
+  std::vector<double> target_;
+  double duration_;
+  std::vector<double> start_;
+};
+
+}  // namespace
 
 namespace {
 
@@ -85,14 +109,36 @@ LoopResult Robot::run(Policy& policy, double rate_hz, double duration_s) {
   return run(controller, rate_hz, duration_s);
 }
 
+void Robot::go_home() {
+  if (!owned_clock_) return;  // simulation starts at home
+  std::vector<double> home;
+  for (const auto& j : config_->joints) home.push_back(j.home);
+  MoveTo move(home, kHomeSeconds);
+  run_loop(*bus_, *clock_, move, config_->joint_names(), {50.0, kHomeSeconds + 0.5});
+  rest_ = move.start();
+}
+
+void Robot::go_back() {
+  if (rest_.empty()) return;
+  MoveTo move(rest_, kHomeSeconds);
+  run_loop(*bus_, *clock_, move, config_->joint_names(), {50.0, kHomeSeconds + 0.5});
+}
+
 LoopResult Robot::run(Controller& controller, double rate_hz, double duration_s) {
   maybe_setup_realtime(*config_);
-  return run_loop(*bus_, *clock_, controller, config_->joint_names(), {rate_hz, duration_s});
+  go_home();
+  LoopResult result =
+      run_loop(*bus_, *clock_, controller, config_->joint_names(), {rate_hz, duration_s});
+  go_back();
+  return result;
 }
 
 ProbeResult Robot::probe(const ProbeOptions& options) {
   maybe_setup_realtime(*config_);
-  return sim2servo::probe(*bus_, *clock_, *config_, options);
+  go_home();
+  ProbeResult result = sim2servo::probe(*bus_, *clock_, *config_, options);
+  go_back();
+  return result;
 }
 
 bool has_mujoco() {

@@ -1,0 +1,42 @@
+[build-system]
+requires = ["scikit-build-core>=0.11", "nanobind>=2.4", "mujoco==4.1.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "sim2servo"
+version = "0.0.1"
+description = "Run MuJoCo-trained policies on Feetech servo robots, and feed the real delay back into the sim."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Karina Kalicka" }]
+requires-python = ">=3.11"
+dependencies = ["mujoco==4.1.0"]
+classifiers = [
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Topic :: Scientific/Engineering :: Robotics"
+]
+
+[project.optional-dependencies]
+train = ["numpy", "onnx"]
+test = ["pytest"]
+
+[project.scripts]
+sim2servo = "sim2servo.cli:main"
+
+[project.urls]
+Repository = "https://github.com/KarinaKKarinaK/sim2servo"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.20"
+wheel.packages = ["python/sim2servo"]
+build-dir = "build/{wheel_tag}"
+sdist.exclude = ["build", ".github"]
+
+[tool.scikit-build.cmake.define]
+SIM2SERVO_BUILD_PYTHON = "ON"
+SIM2SERVO_BUILD_TESTS = "OFF"

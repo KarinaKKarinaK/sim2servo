@@ -7,6 +7,7 @@ outputs: the `policy` section of [robots/so101.yaml](../../robots/so101.yaml).
 ```bash
 python examples/beam/train.py          # about 5 s on a laptop, writes beam.onnx
 sim2servo run --robot so101 --policy examples/beam/beam.onnx --duration 10
+python examples/beam/render_gif.py     # the README GIF; needs onnxruntime and ffmpeg
 ```
 
 To train with a measured delay, export it into a copy of the model and train on that:

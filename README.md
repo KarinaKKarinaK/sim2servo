@@ -2,7 +2,10 @@
 
 Run MuJoCo-trained policies on Feetech servo robots, and feed the real delay back into the sim.
 
-> Demo video: not recorded yet. It comes with the first hardware run (v0.1).
+![Beam policy balancing a ball in MuJoCo](docs/beam.gif)
+
+The beam policy in simulation (MuJoCo, 50 Hz); the ball gets a push halfway through. The hardware
+video comes with v0.1.
 
 ```bash
 sim2servo probe  --robot so101 --port /dev/ttyACM0   # measure loop timing + command-to-motion delay

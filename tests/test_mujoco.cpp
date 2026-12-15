@@ -1,0 +1,127 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <mujoco/mujoco.h>
+
+#include <array>
+#include <cmath>
+#include <filesystem>
+#include <sstream>
+
+#include "sim2servo/log.hpp"
+#include "sim2servo/mujoco_bus.hpp"
+#include "sim2servo/mujoco_export.hpp"
+#include "sim2servo/robot.hpp"
+
+using Catch::Approx;
+namespace fs = std::filesystem;
+
+namespace {
+
+const fs::path kRoot(SIM2SERVO_SOURCE_DIR);
+
+sim2servo::RobotConfig so101() { return sim2servo::load_config(kRoot / "robots/so101.yaml"); }
+
+double probe_delay(sim2servo::RobotConfig config, double injected) {
+  auto robot = sim2servo::Robot::sim(std::move(config), injected);
+  sim2servo::ProbeOptions options;
+  options.joint = "wrist_flex";
+  options.steps = 4;
+  options.hold_s = 0.5;
+  options.rate_hz = 250.0;  // 4 ms, a multiple of the 2 ms physics step
+  const auto result = robot.probe(options);
+  REQUIRE(result.delay.samples.size() == 4);
+  CHECK(result.run.timing.overruns == 0);
+  CHECK(result.run.timing.period_std == Approx(0.0).margin(1e-9));  // simulated clock
+  return result.delay.mean;
+}
+
+}  // namespace
+
+TEST_CASE("probe recovers a delay injected into the simulation") {
+  const double base = probe_delay(so101(), 0.0);
+  const double delayed = probe_delay(so101(), 0.040);
+  CHECK(base < 0.015);  // actuator response only
+  CHECK(delayed - base == Approx(0.040).margin(0.004));
+}
+
+TEST_CASE("export writes the delay into the MuJoCo model, and the sim then shows it") {
+  const fs::path out = fs::temp_directory_path() / "sim2servo_test_export.xml";
+  sim2servo::DelayExport spec;
+  spec.delay = 0.030;
+  spec.range_min = 0.020;
+  spec.range_max = 0.045;
+  sim2servo::export_delay(kRoot / "robots/models/so101_beam.xml", out, spec);
+
+  std::array<char, 1024> error{};
+  mjModel* m = mj_loadXML(out.string().c_str(), nullptr, error.data(), 1024);
+  REQUIRE(m != nullptr);
+  for (int i = 0; i < m->nu; ++i) {
+    CHECK(m->actuator_delay[i] == Approx(0.030));
+    CHECK(m->actuator_history[2 * i] == sim2servo::history_samples(0.045, m->opt.timestep));
+  }
+  const int range = mj_name2id(m, mjOBJ_NUMERIC, "sim2servo_delay_range");
+  REQUIRE(range >= 0);
+  CHECK(m->numeric_data[m->numeric_adr[range]] == Approx(0.020));
+  CHECK(m->numeric_data[m->numeric_adr[range] + 1] == Approx(0.045));
+  mj_deleteModel(m);
+
+  // Probing the exported model measures the written delay on top of the actuator response.
+  auto config = so101();
+  const double base = probe_delay(config, 0.0);
+  config.sim_model = out;
+  CHECK(probe_delay(config, 0.0) - base == Approx(0.030).margin(0.004));
+  fs::remove(out);
+}
+
+TEST_CASE("MujocoBus rejects a config that does not match the model") {
+  auto config = so101();
+  config.joints[0].name = "no_such_joint";
+  CHECK_THROWS(sim2servo::MujocoBus(config));
+}
+
+#ifdef SIM2SERVO_HAS_ONNX
+namespace {
+
+// Runs the policy and records the ball position (first sensor) every tick.
+class Recorder final : public sim2servo::Controller {
+ public:
+  Recorder(const sim2servo::RobotConfig& config, sim2servo::Policy& policy)
+      : inner_(config, policy) {}
+  void update(double t, const sim2servo::Reading& r, std::vector<double>& goal) override {
+    ball.push_back(r.sensors.at(0));
+    inner_.update(t, r, goal);
+  }
+  std::vector<double> ball;
+
+ private:
+  sim2servo::PolicyController inner_;
+};
+
+}  // namespace
+
+TEST_CASE("the trained beam policy balances the ball through the C++ loop") {
+  const auto config = so101();
+  auto policy = sim2servo::load_onnx_policy(kRoot / "examples/beam/beam.onnx");
+  REQUIRE(policy->input_size() == 4);
+  REQUIRE(policy->output_size() == 1);
+  sim2servo::MujocoBus bus(config);
+  Recorder recorder(config, *policy);
+  const auto result =
+      sim2servo::run_loop(bus, bus.clock(), recorder, config.joint_names(), {50.0, 10.0});
+
+  REQUIRE(recorder.ball.size() == 500);
+  CHECK(recorder.ball.front() == Approx(0.08));  // keyframe start
+  double worst = 0.0;
+  for (const double x : recorder.ball) worst = std::max(worst, std::abs(x));
+  CHECK(worst < 0.13);                            // never reached the beam end
+  CHECK(std::abs(recorder.ball.back()) < 0.02);   // settled near the center
+
+  std::ostringstream csv;
+  sim2servo::write_csv(result.log, csv);
+  CHECK(csv.str().rfind("t,t_command,command_shoulder_pan,", 0) == 0);
+}
+
+TEST_CASE("load_onnx_policy reports a missing file") {
+  CHECK_THROWS_AS(sim2servo::load_onnx_policy("does_not_exist.onnx"), std::runtime_error);
+}
+#endif

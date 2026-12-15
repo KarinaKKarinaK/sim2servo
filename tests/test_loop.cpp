@@ -1,0 +1,94 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "sim2servo/loop.hpp"
+
+using Catch::Approx;
+using sim2servo::ManualClock;
+
+namespace {
+
+// Joints follow the last goal; each read takes `read_time` on the manual clock.
+class FakeBus final : public sim2servo::Bus {
+ public:
+  FakeBus(ManualClock& clock, std::size_t joints, double read_time)
+      : clock_(clock), state_(joints, 0.0), read_time_(read_time) {}
+  [[nodiscard]] std::size_t num_joints() const override { return state_.size(); }
+  void read(sim2servo::Reading& out) override {
+    clock_.advance(read_time_);
+    out.position = state_;
+  }
+  void write(const std::vector<double>& goal) override { state_ = goal; }
+
+ private:
+  ManualClock& clock_;
+  std::vector<double> state_;
+  double read_time_;
+};
+
+// Ramps every goal by 0.1 per tick; tick `slow_tick` takes `slow_time` to compute.
+class RampController final : public sim2servo::Controller {
+ public:
+  RampController(ManualClock& clock, std::size_t slow_tick, double slow_time)
+      : clock_(clock), slow_tick_(slow_tick), slow_time_(slow_time) {}
+  void update(double /*t*/, const sim2servo::Reading& r, std::vector<double>& goal) override {
+    if (tick_++ == slow_tick_) clock_.advance(slow_time_);
+    goal = r.position;
+    for (double& g : goal) g += 0.1;
+  }
+
+ private:
+  ManualClock& clock_;
+  std::size_t slow_tick_;
+  double slow_time_;
+  std::size_t tick_ = 0;
+};
+
+}  // namespace
+
+TEST_CASE("loop runs at the requested rate and logs every tick") {
+  ManualClock clock;
+  FakeBus bus(clock, 2, 0.001);
+  RampController controller(clock, 1000, 0.0);
+  const auto result = sim2servo::run_loop(bus, clock, controller, {"a", "b"}, {100.0, 1.0});
+
+  REQUIRE(result.log.size() == 100);
+  CHECK(result.timing.ticks == 100);
+  CHECK(result.timing.overruns == 0);
+  CHECK(result.timing.period_mean == Approx(0.01));
+  CHECK(result.timing.period_std == Approx(0.0).margin(1e-12));
+  CHECK(result.timing.read_mean == Approx(0.001));
+  CHECK(result.log.t_read[10] == Approx(0.1005));   // midpoint of the read
+  CHECK(result.log.t_write[10] == Approx(0.101));
+  CHECK(result.log.goal_at(10, 1) == Approx(1.1));
+  CHECK(result.log.position_at(10, 1) == Approx(1.0));  // read before the write
+}
+
+TEST_CASE("an overrun skips missed deadlines instead of bursting") {
+  ManualClock clock;
+  FakeBus bus(clock, 1, 0.001);
+  RampController controller(clock, 10, 0.025);  // tick 10 starts at 0.100 and ends at 0.126
+  const auto result = sim2servo::run_loop(bus, clock, controller, {"a"}, {100.0, 1.0});
+
+  CHECK(result.timing.overruns == 1);
+  CHECK(result.log.t_read[11] == Approx(0.1305));  // next free deadline is 0.130
+  CHECK(result.log.size() == 98);                  // deadlines 0.11 and 0.12 were skipped
+  CHECK(result.timing.period_max == Approx(0.03));
+  CHECK(result.timing.compute_max == Approx(0.025));
+}
+
+TEST_CASE("compute_timing statistics") {
+  const auto s = sim2servo::compute_timing({0.0, 0.01, 0.03, 0.04}, {0.001}, {0.002}, {0.003}, 1);
+  CHECK(s.ticks == 4);
+  CHECK(s.period_mean == Approx(0.04 / 3));
+  CHECK(s.period_min == Approx(0.01));
+  CHECK(s.period_max == Approx(0.02));
+  CHECK(s.overruns == 1);
+}
+
+TEST_CASE("loop rejects a joint list that does not match the bus") {
+  ManualClock clock;
+  FakeBus bus(clock, 2, 0.0);
+  RampController controller(clock, 0, 0.0);
+  CHECK_THROWS_AS(sim2servo::run_loop(bus, clock, controller, {"a"}, {}), std::invalid_argument);
+}

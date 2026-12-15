@@ -63,6 +63,9 @@ NB_MODULE(_core, m) {
       .def_prop_ro("timing", [](const sim2servo::LoopResult& r) { return timing_dict(r.timing); })
       .def_prop_ro("ticks", [](const sim2servo::LoopResult& r) { return r.log.size(); })
       .def_prop_ro("t_read", [](const sim2servo::LoopResult& r) { return r.log.t_read; })
+      .def_prop_ro("position", [](const sim2servo::LoopResult& r) { return r.log.position; })
+      .def_prop_ro("goal", [](const sim2servo::LoopResult& r) { return r.log.goal; })
+      .def_prop_ro("sensors", [](const sim2servo::LoopResult& r) { return r.log.sensors; })
       .def(
           "write_csv",
           [](const sim2servo::LoopResult& r, const std::string& path) {

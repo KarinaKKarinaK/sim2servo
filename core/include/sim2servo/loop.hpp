@@ -23,6 +23,8 @@ struct Log {
   std::vector<double> t_write;
   std::vector<double> position;
   std::vector<double> goal;
+  // Extra sensors named in the policy inputs, ticks x sensors (simulation only; not in the CSV).
+  std::vector<double> sensors;
 
   [[nodiscard]] std::size_t size() const { return t_read.size(); }
   [[nodiscard]] double position_at(std::size_t tick, std::size_t joint) const {

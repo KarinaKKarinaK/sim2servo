@@ -34,6 +34,9 @@ def test_run_writes_an_actuatorid_log(tmp_path):
         header = next(csv.reader(f))
     assert header[:2] == ["t", "t_command"]
     assert "command_wrist_flex" in header and "angle_wrist_flex" in header
+    # per-tick arrays: 6 joints, and the policy's 2 sensors (ball_pos, ball_vel); the ball starts at 0.08
+    assert len(result.position) == len(result.goal) == 100 * 6
+    assert len(result.sensors) == 100 * 2 and abs(result.sensors[0] - 0.08) < 1e-9
 
 
 VALUES = ROOT / "tests/data/actuatorid_so101.toml"  # copied from ActuatorID.jl hardware/results

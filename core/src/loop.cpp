@@ -94,6 +94,7 @@ LoopResult run_loop(Bus& bus, Clock& clock, Controller& controller,
     log.t_write.push_back(after_write - t0);
     log.position.insert(log.position.end(), reading.position.begin(), reading.position.end());
     log.goal.insert(log.goal.end(), goal.begin(), goal.end());
+    log.sensors.insert(log.sensors.end(), reading.sensors.begin(), reading.sensors.end());
 
     ++deadline;
     const double next = t0 + static_cast<double>(deadline) * period;

@@ -38,9 +38,10 @@ controller works; a gain on the real arm is not shown yet and is the v0.1 test. 
 
 ## Quick start
 
-No robot needed: without `--port` every command runs against the robot's MuJoCo model.
+No robot needed: without `--port` every command runs against the robot's MuJoCo model. On hardware, `run` and `probe` move the arm from where it rests to its home pose over 3 s, back afterwards, and switch the motors off on exit.
 
 ```bash
+python3 -m venv .venv && . .venv/bin/activate   # own environment: pins mujoco==4.1.0
 pip install .                                   # builds the C++ core
 python examples/beam/train.py                   # trains the beam policy, writes beam.onnx
 sim2servo run --robot so101 --policy examples/beam/beam.onnx --duration 10

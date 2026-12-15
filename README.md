@@ -17,8 +17,12 @@ actuator values go straight back into the simulator.
 
 </div>
 
-<p align="center"><img src="docs/beam.gif" width="640" alt="An SO-101 arm in MuJoCo balancing a ball on a beam held in its gripper; the ball is pushed halfway through and the policy recovers"></p>
-<p align="center">The beam example in MuJoCo at 50 Hz, run through the same loop that drives the real servos.</p>
+<p align="center"><img src="docs/beam.gif" width="960" alt="Two SO-101 arms in MuJoCo balancing a ball on a beam. The policy trained on stock actuator values keeps the ball 2 to 6 cm off centre; the policy trained on ActuatorID-calibrated values keeps it within about 1 cm. Each panel shows a live ball position plot, the loop's tick timestamps and the CSV log lines."></p>
+<p align="center">Two beam policies, same training code and seed, one trained on the stock SO-101 actuator values
+and one on ActuatorID's calibrated values. Both run through the sim2servo loop at 50 Hz on the calibrated
+model, which stands in for the real arm until the v0.1 hardware run. Over six ball starts the stock-trained
+policy never settles (RMS 4.1 cm); the calibrated one centres the ball every time (RMS 0.9 cm).
+<a href="docs/beam.mp4">MP4</a>, made by <a href="docs/make_demo.py">docs/make_demo.py</a>.</p>
 
 ## Why
 

@@ -7,8 +7,27 @@ outputs: the `policy` section of [robots/so101.yaml](../../robots/so101.yaml).
 ```bash
 python examples/beam/train.py          # about 5 s on a laptop, writes beam.onnx
 sim2servo run --robot so101 --policy examples/beam/beam.onnx --duration 10
-python examples/beam/render_gif.py     # the README GIF; needs onnxruntime and ffmpeg
 ```
+
+## On the real-mesh SO-101 (the README demo)
+
+[so101_scene.py](so101_scene.py) puts the beam and a rolling ball on the official SO-101 model
+(`so101_new_calib.xml` from TheRobotStudio/SO-ARM100, meshes and actuator values unchanged).
+[docs/make_demo.py](../../docs/make_demo.py) builds that scene, exports a calibrated copy from
+ActuatorID's fitted values, trains one policy on each with `train.py` (seed 0), runs both on the
+calibrated model through the sim2servo loop and renders `docs/beam.gif` and `docs/beam.mp4`:
+
+```bash
+pip install . pillow onnx numpy                 # and ffmpeg on the PATH
+python docs/make_demo.py --so101 path/to/so101_new_calib.xml --values path/to/so101_tool_record.toml
+```
+
+Robot file: [so101_beam.yaml](so101_beam.yaml) (home pose with the gripper level). Policies:
+`so101_stock.onnx`, `so101_calibrated.onnx`. Result from six ball starts (-11 to +11 cm), 15 s each:
+the stock-trained policy keeps the ball 2 to 6 cm off centre and never settles (RMS 4.1 cm over the
+last 5 s); the calibrated one holds it within 1.3 cm every time (RMS 0.9 cm). Neither drops the
+ball. The calibrated values have far lower servo stiffness, more joint friction and the firmware's
+acceleration ramp; a policy trained without them settles into an off-centre wobble.
 
 To train with a measured delay, export it into a copy of the model and train on that:
 
@@ -18,5 +37,5 @@ sim2servo export --from probe.toml --to mujoco --out so101_beam_delay.xml
 python examples/beam/train.py --model so101_beam_delay.xml
 ```
 
-The ball slides on a joint instead of rolling, and the arm links are gravity-compensated. On
-hardware the ball position needs a sensor (camera or distance sensor); that is part of v0.1.
+In the simplified model the ball slides on a joint instead of rolling, and the arm links are
+gravity-compensated. On hardware the ball position needs a sensor (camera or distance sensor); that is part of v0.1.

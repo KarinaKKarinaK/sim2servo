@@ -21,7 +21,8 @@ Leave out `--port` (or `port=`) and the same commands run against the robot's Mu
 
 v0.0, pre-hardware. Nothing has been run on a real robot yet. What works today, in simulation and
 in CI: the fixed-rate loop, `MujocoBus`, ONNX policies, `probe`, `export`, and the beam example.
-`FeetechBus` compiles on Linux against Feetech's SDK but is untested on servos.
+`FeetechBus` compiles on Linux against Feetech's SDK and is tested against fake servos at the
+packet level, but not on real servos.
 
 ## What it does
 

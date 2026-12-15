@@ -3,6 +3,7 @@
 #include "sim2servo/feetech_bus.hpp"
 
 #include <SCServo.h>
+#include <unistd.h>
 
 #include <array>
 #include <stdexcept>
@@ -11,12 +12,27 @@
 
 namespace sim2servo {
 
+namespace {
+
+// SCSerial::end() sets fd to -1 before closing it, so the port is never closed. Close it here.
+class SerialSdk final : public SMS_STS {
+ public:
+  void close_port() {
+    if (fd >= 0) ::close(fd);
+    fd = -1;
+  }
+};
+
+}  // namespace
+
 struct FeetechBus::Impl {
   static constexpr u8 kReadBytes = 4;       // present position (2) + present speed (2)
   static constexpr u32 kReadTimeoutMs = 5;  // sync read reply window
 
   const RobotConfig& config;
-  SMS_STS sms;
+  std::unique_ptr<SerialSdk> serial;  // set when the bus opened the port itself
+  SMS_STS* sms = nullptr;
+  bool sync_read = false;
   std::vector<u8> ids;
   std::vector<s16> goal_ticks;
   std::vector<u16> speed;  // 0: no speed limit
@@ -24,32 +40,56 @@ struct FeetechBus::Impl {
   std::array<u8, kReadBytes> rx{};
 
   explicit Impl(const RobotConfig& c) : config(c) {}
+  Impl(const Impl&) = delete;
+  Impl& operator=(const Impl&) = delete;
+  Impl(Impl&&) = delete;
+  Impl& operator=(Impl&&) = delete;
+  // Also runs when the constructor throws, so a failed ping still closes the port.
+  ~Impl() {
+    if (sync_read) sms->syncReadEnd();
+    if (serial) serial->close_port();
+  }
+
+  // Pings every servo, enables torque, allocates the sync read buffer.
+  void connect() {
+    for (const auto& j : config.joints) ids.push_back(static_cast<u8>(j.id));
+    const std::size_t n = ids.size();
+    goal_ticks.resize(n);
+    speed.assign(n, 0);
+    acc.assign(n, 0);
+    for (const u8 id : ids) {
+      if (sms->Ping(id) == -1) {
+        throw std::runtime_error("servo " + std::to_string(id) + " did not answer");
+      }
+      sms->EnableTorque(id, 1);
+    }
+    sms->syncReadBegin(static_cast<u8>(n), kReadBytes, kReadTimeoutMs);
+    sync_read = true;
+  }
 };
 
 FeetechBus::FeetechBus(const RobotConfig& config, const std::string& port)
     : impl_(std::make_unique<Impl>(config)) {
-  Impl& s = *impl_;
-  for (const auto& j : config.joints) s.ids.push_back(static_cast<u8>(j.id));
-  const std::size_t n = s.ids.size();
-  s.goal_ticks.resize(n);
-  s.speed.assign(n, 0);
-  s.acc.assign(n, 0);
-
-  if (!s.sms.begin(config.baudrate, port.c_str())) throw std::runtime_error("cannot open " + port);
-  for (const u8 id : s.ids) {
-    if (s.sms.Ping(id) == -1) {
-      s.sms.end();
-      throw std::runtime_error("servo " + std::to_string(id) + " did not answer on " + port);
-    }
-    s.sms.EnableTorque(id, 1);
+  impl_->serial = std::make_unique<SerialSdk>();
+  impl_->sms = impl_->serial.get();
+  if (!impl_->serial->begin(config.baudrate, port.c_str())) {
+    impl_->serial.reset();
+    throw std::runtime_error("cannot open " + port);
   }
-  s.sms.syncReadBegin(static_cast<u8>(n), Impl::kReadBytes, Impl::kReadTimeoutMs);
+  try {
+    impl_->connect();
+  } catch (const std::runtime_error& e) {
+    throw std::runtime_error(std::string(e.what()) + " on " + port);
+  }
 }
 
-FeetechBus::~FeetechBus() {
-  impl_->sms.syncReadEnd();
-  impl_->sms.end();
+FeetechBus::FeetechBus(const RobotConfig& config, SMS_STS& sdk)
+    : impl_(std::make_unique<Impl>(config)) {
+  impl_->sms = &sdk;
+  impl_->connect();
 }
+
+FeetechBus::~FeetechBus() = default;
 
 std::size_t FeetechBus::num_joints() const { return impl_->ids.size(); }
 
@@ -58,15 +98,15 @@ void FeetechBus::read(Reading& out) {
   const std::size_t n = s.ids.size();
   out.position.resize(n);
   out.velocity.resize(n);
-  s.sms.syncReadPacketTx(s.ids.data(), static_cast<u8>(n), SMS_STS_PRESENT_POSITION_L,
-                         Impl::kReadBytes);
+  s.sms->syncReadPacketTx(s.ids.data(), static_cast<u8>(n), SMS_STS_PRESENT_POSITION_L,
+                          Impl::kReadBytes);
   for (std::size_t i = 0; i < n; ++i) {
-    if (s.sms.syncReadPacketRx(s.ids[i], s.rx.data()) == 0) {
+    if (s.sms->syncReadPacketRx(s.ids[i], s.rx.data()) == 0) {
       throw std::runtime_error("sync read failed for servo " + std::to_string(s.ids[i]));
     }
     const JointConfig& j = s.config.joints[i];
-    const int ticks = s.sms.syncReadRxPacketToWrod(15);  // bit 15 is the sign bit
-    const int speed = s.sms.syncReadRxPacketToWrod(15);  // ticks per second
+    const int ticks = s.sms->syncReadRxPacketToWrod(15);  // bit 15 is the sign bit
+    const int speed = s.sms->syncReadRxPacketToWrod(15);  // ticks per second
     out.position[i] = ticks_to_rad(ticks, j, s.config.ticks_per_rev);
     out.velocity[i] = j.sign * speed * 2.0 * kPi / s.config.ticks_per_rev;
   }
@@ -79,8 +119,8 @@ void FeetechBus::write(const std::vector<double>& goal) {
     const JointConfig& j = s.config.joints[i];
     s.goal_ticks[i] = static_cast<s16>(rad_to_ticks(goal[i], j, s.config.ticks_per_rev));
   }
-  s.sms.SyncWritePosEx(s.ids.data(), static_cast<u8>(s.ids.size()), s.goal_ticks.data(),
-                       s.speed.data(), s.acc.data());
+  s.sms->SyncWritePosEx(s.ids.data(), static_cast<u8>(s.ids.size()), s.goal_ticks.data(),
+                        s.speed.data(), s.acc.data());
 }
 
 }  // namespace sim2servo

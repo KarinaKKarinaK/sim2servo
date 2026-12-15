@@ -7,6 +7,8 @@
 #include "sim2servo/bus.hpp"
 #include "sim2servo/config.hpp"
 
+class SMS_STS;  // Feetech SDK servo interface (SCServo.h)
+
 namespace sim2servo {
 
 // Bus for Feetech STS/SMS servos (STS3215) on Feetech's FTServo_Linux SDK. One sync read of
@@ -14,7 +16,12 @@ namespace sim2servo {
 // Not yet tested on hardware.
 class FeetechBus final : public Bus {
  public:
+  // Opens the serial port, pings every servo and enables torque.
   FeetechBus(const RobotConfig& config, const std::string& port);
+  // Same, on an SDK object that is already connected and outlives the bus. The SDK sends and
+  // receives bytes through virtual methods (writeSCS, readSCS, rFlushSCS, wFlushSCS); tests
+  // override them to stand in for the servos.
+  FeetechBus(const RobotConfig& config, SMS_STS& sdk);
   ~FeetechBus() override;
   FeetechBus(const FeetechBus&) = delete;
   FeetechBus& operator=(const FeetechBus&) = delete;

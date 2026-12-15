@@ -78,6 +78,13 @@ radians per second in the joint frame of the YAML; offset and sign conversion li
 - `FeetechBus` wraps Feetech's FTServo_Linux SDK (MIT, fetched at a pinned commit and checksum):
   one sync read of position and speed (4 bytes from address 56) and one sync write of goal positions
   per tick. A failed read throws, which stops the run. Linux only, untested on hardware.
+  The SDK does all byte I/O through virtual methods (`writeSCS`, `readSCS`, `rFlushSCS`,
+  `wFlushSCS`). A second constructor takes an SDK object by reference, so `tests/test_feetech.cpp`
+  overrides those methods with fake servos and checks the real packets: ping and torque enable,
+  sync read decoding (sign bit, offsets), sync write encoding and clamping, and errors for a
+  missing reply or a bad checksum. Timing and bus electrical behavior are not covered.
+  `SCSerial::end()` in the SDK never closes the port (it sets `fd` to -1 first), so FeetechBus
+  closes it itself.
 
 ## Policy
 

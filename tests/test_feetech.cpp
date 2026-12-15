@@ -1,6 +1,7 @@
 // FeetechBus against fake servos: the SDK's byte I/O is overridden, the packets are real.
 #include <SCServo.h>
 
+#include <array>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -195,3 +196,76 @@ TEST_CASE("FeetechBus writes all goals in one sync write, clamped to the encoder
   CHECK(fake.servos[6].position == 4095);
   CHECK_THROWS_AS(bus.write({0.0}), std::invalid_argument);
 }
+
+#if defined(__APPLE__)
+#include <termios.h>
+#include <unistd.h>
+#include <util.h>  // openpty
+
+#include <stdexcept>
+#include <string>
+
+#include "sim2servo/serial_latency.hpp"
+
+namespace {
+
+// A pseudo-terminal pair: `slave` stands in for the USB serial port. No real port is opened.
+struct Pty {
+  int master = -1;
+  int slave = -1;
+  std::string path;
+  Pty() {
+    std::array<char, 128> name{};
+    REQUIRE(::openpty(&master, &slave, name.data(), nullptr, nullptr) == 0);
+    path = name.data();
+  }
+  Pty(const Pty&) = delete;
+  Pty& operator=(const Pty&) = delete;
+  Pty(Pty&&) = delete;
+  Pty& operator=(Pty&&) = delete;
+  ~Pty() {
+    ::close(slave);
+    ::close(master);
+  }
+};
+
+}  // namespace
+
+TEST_CASE("open_serial_macos opens a port raw 8N1 at a standard rate") {
+  const Pty pty;
+  std::vector<std::string> notes;
+  const int fd = sim2servo::open_serial_macos(pty.path, 115200, notes);
+  REQUIRE(fd >= 0);
+  termios tio{};
+  REQUIRE(::tcgetattr(fd, &tio) == 0);
+  CHECK(::cfgetospeed(&tio) == 115200);
+  CHECK((tio.c_cflag & CSIZE) == CS8);
+  CHECK((tio.c_cflag & (PARENB | CSTOPB)) == 0);
+  CHECK((tio.c_lflag & (ICANON | ECHO)) == 0);
+  REQUIRE(notes.size() == 1);  // IOSSDATALAT: set, or a line saying why not
+  CHECK_THAT(notes[0], ContainsSubstring("IOSSDATALAT"));
+
+  const std::array<u8, 3> packet{0xff, 0xff, 0x01};
+  REQUIRE(::write(pty.master, packet.data(), packet.size()) == 3);
+  std::array<u8, 3> got{};
+  REQUIRE(::read(fd, got.data(), got.size()) == 3);
+  CHECK(got == packet);
+  ::close(fd);
+}
+
+TEST_CASE("open_serial_macos names the step that failed") {
+  std::vector<std::string> notes;
+  // 1 Mbaud goes through IOSSIOSPEED, which a pseudo-terminal does not support; a USB adapter does.
+  const Pty pty;
+  CHECK_THROWS_WITH(sim2servo::open_serial_macos(pty.path, 1000000, notes),
+                    ContainsSubstring("IOSSIOSPEED 1000000 baud"));
+  CHECK_THROWS_WITH(sim2servo::open_serial_macos("/dev/sim2servo-no-such-port", 1000000, notes),
+                    ContainsSubstring("open"));
+}
+
+TEST_CASE("FeetechBus on macOS says which port it cannot open") {
+  const auto config = so101();
+  CHECK_THROWS_WITH(sim2servo::FeetechBus(config, "/dev/sim2servo-no-such-port"),
+                    ContainsSubstring("cannot open /dev/sim2servo-no-such-port"));
+}
+#endif

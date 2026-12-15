@@ -11,7 +11,9 @@ if(SIM2SERVO_WITH_MUJOCO)
 endif()
 if(SIM2SERVO_WITH_FEETECH)
   target_sources(sim2servo_tests PRIVATE test_feetech.cpp)
-  target_link_libraries(sim2servo_tests PRIVATE ftservo)
+  # The SDK library comes through sim2servo::core; linking it again makes macOS ld warn.
+  target_include_directories(sim2servo_tests SYSTEM PRIVATE
+    $<TARGET_PROPERTY:ftservo,INTERFACE_INCLUDE_DIRECTORIES>)
 endif()
 if(SIM2SERVO_WITH_DYNAMIXEL)
   target_sources(sim2servo_tests PRIVATE test_dynamixel.cpp)

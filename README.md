@@ -13,7 +13,7 @@ actuator values go straight back into the simulator.
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C.svg)](https://en.cppreference.com/w/cpp/17)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](https://www.python.org)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Hardware](#supported-hardware) · [Status](#status) · [Build](#build-from-source) · [Roadmap](#roadmap) · [Design](docs/DESIGN.md)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Hardware](#supported-hardware) · [Status](#status) · [Build](#build-from-source) · [ROS 2](#ros-2) · [Roadmap](#roadmap) · [Design](docs/DESIGN.md)
 
 </div>
 
@@ -110,8 +110,31 @@ ctest --test-dir build --output-on-failure
 | `SIM2SERVO_WITH_FEETECH` | ON on Linux | Feetech's SDK uses Linux-only baud rates |
 | `SIM2SERVO_WITH_DYNAMIXEL` | ON | |
 
-Layout: `core/` C++ library, `python/` bindings and CLI, `robots/` YAML configs, `examples/beam/`
+Layout: `core/` C++ library, `python/` bindings and CLI, `ros2/` ROS 2 package, `robots/` YAML configs, `examples/beam/`
 training and policy, `tests/` Catch2 and pytest, `benchmarks/` loop timing.
+
+## ROS 2
+
+`ros2/sim2servo_ros` is a ros2_control package for ROS 2 Jazzy: a hardware interface on any sim2servo
+bus and a controller that runs an ONNX policy with the same observation and action mapping as `run`.
+It is a separate CMake project that builds the core from this tree; the core does not need ROS.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+pip install --break-system-packages mujoco==4.1.0
+colcon build --base-paths ros2
+source install/setup.bash
+ros2 launch sim2servo_ros so101.launch.py log_csv:=run.csv            # MujocoBus, beam policy
+ros2 launch sim2servo_ros so101.launch.py bus:=feetech port:=/dev/ttyACM0 policy:=false
+```
+
+- Hardware params in the URDF `<ros2_control>` tag: `config` (robot YAML), `bus` (`mujoco`,
+  `feetech`, `dynamixel`), `port`, `log_csv`. Joint names come from the YAML.
+- Controller params: `robot_config`, `policy`, `update_rate` ([config/so101_controllers.yaml](ros2/sim2servo_ros/config/so101_controllers.yaml)).
+- `log_csv` is written in the `run` CSV format when the hardware is deactivated or unloaded.
+- Use `--base-paths ros2`: colcon would otherwise also pick up the Python package at the root.
+- `bash ros2/ci.sh` in a `ros:jazzy-ros-base` container builds the package and runs the launch test.
+- Tested in simulation only; not run on hardware.
 
 ## Roadmap
 
@@ -120,7 +143,7 @@ training and policy, `tests/` Catch2 and pytest, `benchmarks/` loop timing.
 | v0.0 | Loop, MujocoBus, ONNX, export and calibrate with ActuatorID, Feetech and Dynamixel buses, CI | Dec 2026 |
 | v0.1 | First hardware run on an SO-101: run logs fitted by ActuatorID, calibrated sim, beam trials | Apr 2027 |
 | v0.2 | Pi Zero 2W timing against a Python loop with servos on the bus. Open Duck Mini config | Jun 2027 |
-| v0.3 | ROS 2 package: ros2_control hardware interface and policy controller | Summer 2027 |
+| v0.3 | ROS 2 package: ros2_control hardware interface and policy controller. Started: runs on MujocoBus in CI, untested on hardware | Summer 2027 |
 
 Success test: someone else plugs in their SO-101, records with `run`, fits with ActuatorID and runs
 their policy on the calibrated sim within 10 minutes.

@@ -81,7 +81,7 @@ separately, so use it, not `probe`, for calibration. Details in [docs/DESIGN.md]
 
 | Servos | Bus | Robots | Platforms | Run on hardware |
 |---|---|---|---|---|
-| Feetech STS3215 (STS/SMS protocol) | `FeetechBus` | SO-101, LeKiwi, Open Duck Mini | Linux, macOS | not yet |
+| Feetech STS3215 (STS/SMS protocol) | `FeetechBus` | SO-101, LeKiwi, Open Duck Mini | Linux, macOS | SO-101 follower and leader, macOS (2026-12-15) |
 | Dynamixel X-series (XL330, XL430, XM430), Protocol 2.0 | `DynamixelBus` | Koch v1.1, WidowX, OpenManipulator | Linux, macOS | not yet |
 | MuJoCo | `MujocoBus` | any robot with a model | Linux, macOS | n/a |
 
@@ -93,7 +93,11 @@ uses LeRobot's servo IDs; its limits are placeholders.
 
 v0.0. Everything works in simulation and CI (Ubuntu x86 and ARM, macOS): the loop, `MujocoBus`, ONNX
 policies, `probe`, `export`, `calibrate` and the beam example. Both servo buses are tested against
-fake servos at the packet level and have not driven real servos yet. The first hardware run is v0.1.
+fake servos at the packet level. `FeetechBus` has driven a real SO-101 follower and leader on macOS at
+1 Mbaud: `probe` on every joint and logged `excite` runs at 50 Hz with 1.9 ms jitter and no overruns
+([docs/BENCHMARKS.md](docs/BENCHMARKS.md#first-runs-on-a-real-so-101-macos-feetech-at-1-mbaud)). The first
+run found the arm left holding after exit; `run` and `probe` now move it home slowly, back, and switch
+it off. `DynamixelBus` has not driven real servos yet. A policy on real servos is v0.1.
 
 Open Duck Mini (simulation): upstream's pretrained walking policy runs in MuJoCo through the
 sim2servo loop and walks forward about 0.9 m in 10 s without falling
@@ -153,7 +157,7 @@ ros2 launch sim2servo_ros so101.launch.py bus:=feetech port:=/dev/ttyACM0 policy
 | Version | Scope | Target |
 |---|---|---|
 | v0.0 | Loop, MujocoBus, ONNX, export and calibrate with ActuatorID, Feetech and Dynamixel buses, CI | Dec 2026 |
-| v0.1 | First hardware run on an SO-101: run logs fitted by ActuatorID, calibrated sim, beam trials | Apr 2027 |
+| v0.1 | SO-101 on hardware: started (probe and excite on both arms, Dec 2026). Next: run logs fitted by ActuatorID, a policy on the arm, beam trials | Apr 2027 |
 | v0.2 | Pi Zero 2W timing against a Python loop with servos on the bus. Open Duck Mini config | Jun 2027 |
 | v0.3 | ROS 2 package: ros2_control hardware interface and policy controller. Started: runs on MujocoBus in a ros:jazzy container, untested on hardware | Summer 2027 |
 

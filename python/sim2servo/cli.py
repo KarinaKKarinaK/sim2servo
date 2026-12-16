@@ -56,7 +56,15 @@ def _calibrate(args):
     from actuatorid.calibrate import main as actuatorid_calibrate
 
     extra = ["--model", args.model] if args.model else []
-    return actuatorid_calibrate([*map(str, logs), "--out", args.out, *extra])
+    status = actuatorid_calibrate([*map(str, logs), "--out", args.out, *extra])
+    if status or not args.model:
+        return status
+    # ActuatorID's copy of the model keeps the acceleration limit only as a note in the .toml.
+    # Rewrite the copy with sim2servo's export, which stores it where MujocoBus applies the ramp.
+    copy = Path(args.model).with_name(f"{Path(args.out).name}_model.xml")
+    joints = export(f"{args.out}.toml", args.model, copy)
+    print(f"rewrote {copy} for sim2servo: {len(joints)} joints, acceleration limits included")
+    return 0
 
 
 def _run(args):
@@ -96,7 +104,7 @@ def main(argv=None):
     c = sub.add_parser("calibrate", help="fit run logs with ActuatorID (needs the actuatorid package)")
     c.add_argument("--logs", required=True, help="folder of run CSVs; sorted by name, the last is the test")
     c.add_argument("--out", default="my_arm", help="path of ActuatorID's output files, without the ending")
-    c.add_argument("--model", help="MuJoCo XML: ActuatorID also writes a calibrated copy")
+    c.add_argument("--model", help="MuJoCo XML: also write a calibrated copy, <out>_model.xml next to it")
     c.set_defaults(func=_calibrate)
 
     r = sub.add_parser("run", help="run an ONNX policy (or excite) at a fixed rate")

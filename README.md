@@ -73,6 +73,36 @@ flowchart LR
 | `sim2servo run --robot so101 --model so101_cal.xml --policy p.onnx` | The same loop on the calibrated sim. |
 | `sim2servo probe --robot so101 --port P` | Timing check: loop period, jitter, overruns, command-to-motion onset. |
 
+### From ActuatorID values to a policy on the SO-101
+
+The workflow for v0.1, with the wrist policy in [examples/so101_follower](examples/so101_follower/README.md),
+which reads only the servos. Use `/dev/tty.usbmodem*` as the port on macOS.
+
+```bash
+# 1. Fit the actuators with ActuatorID (pip install actuatorid). Either let it record the arm:
+actuatorid-calibrate --record /dev/ttyACM0 --out my_arm
+#    or log runs with sim2servo (two or more; the last by name is held out) and fit those:
+sim2servo run --robot so101 --port /dev/ttyACM0 --policy excite --duration 60 --log runs/excite_1.csv
+sim2servo calibrate --logs runs --out my_arm
+
+# 2. Calibrate the sim model, including the firmware's acceleration ramp:
+sim2servo export --from my_arm.toml --to mujoco --model robots/models/so101_beam.xml --out so101_cal.xml
+
+# 3. Run the policy in the calibrated sim:
+sim2servo run --robot examples/so101_follower/so101_wrist.yaml --model so101_cal.xml \
+    --policy examples/so101_follower/wrist_swing.onnx --duration 10 --log sim.csv
+
+# 4. Run the same policy on the arm (set your offsets in so101_wrist.yaml first):
+sim2servo run --robot examples/so101_follower/so101_wrist.yaml --port /dev/ttyACM0 \
+    --policy examples/so101_follower/wrist_swing.onnx --duration 10 --log real.csv
+```
+
+`sim.csv` and `real.csv` have the same columns, so the swing of the two can be compared directly.
+ActuatorID writes the acceleration limit (about 40 rad/s^2 on the SO-101) into `my_arm.toml`; `export`
+stores it in the model and `MujocoBus` rate-limits each command with it, as the servo firmware does.
+`calibrate --model` does the same for its calibrated copy. Steps 2 and 3 are covered by the tests;
+step 4 has not been run on hardware yet.
+
 `probe` onset is not the actuator delay. On the SO-101 motion starts 45 to 50 ms after a step, but
 most of that is the firmware's acceleration ramp. ActuatorID fits delay and acceleration limit
 separately, so use it, not `probe`, for calibration. Details in [docs/DESIGN.md](docs/DESIGN.md).

@@ -189,6 +189,90 @@ TEST_CASE("MujocoBus runs a model calibrated from ActuatorID values") {
   fs::remove(dir / "sim2servo_test_plain.xml");
 }
 
+TEST_CASE("MujocoBus ramps every joint at ActuatorID 0.16's fitted firmware limit") {
+  // examples/so101_follower/follower.toml: ActuatorID 0.16 fit of an SO-101 follower, 2026-12-15.
+  struct Fit {
+    const char* joint;
+    double kp, kv, damping, friction, limit, delay;
+  };
+  constexpr std::array<Fit, 6> kFits{{
+      {"shoulder_pan", 28.74284103, 1.661650795, 0.07783923809, 0.1185166573, 0.7791094758,
+       0.001852694153},
+      {"shoulder_lift", 22.83310228, 0.4179775414, 0.3581182764, 3.782069492e-11, 1.805032074,
+       0.007163040548},
+      {"elbow_flex", 25.77757464, 0.686822845, 0.166924851, 0.09475622236, 1.649600363,
+       0.004971323318},
+      {"wrist_flex", 20.56412677, 1.041063625, 0.1703248896, 0.1642617429, 0.9709633853,
+       1.66322376e-11},
+      {"wrist_roll", 73.11329931, 4.008001988, 0.1294944029, 0.2161330076, 0.8106088393,
+       0.00514183762},
+      {"gripper", 77.96616147, 4.200575283, 0.2009421653, 0.2849353174, 0.9411725656,
+       0.004845749974},
+  }};
+  constexpr double kAcceleration = 40.0;  // rad/s^2, the Feetech firmware ramp
+  std::vector<sim2servo::ActuatorValues> values;
+  for (const Fit& f : kFits) {
+    sim2servo::ActuatorValues v;
+    v.joint = f.joint;
+    v.kp = f.kp;
+    v.kv = f.kv;
+    v.damping = f.damping;
+    v.friction = f.friction;
+    v.limit = f.limit;
+    v.delay = f.delay;
+    v.armature = 0.01596987992;
+    v.acceleration = kAcceleration;
+    values.push_back(v);
+  }
+  const fs::path dir = fs::temp_directory_path();
+  const fs::path model = kRoot / "robots/models/so101_beam.xml";
+  REQUIRE(sim2servo::export_actuatorid(model, dir / "sim2servo_test_016.xml", values).size() == 6);
+  for (auto& v : values) v.acceleration = std::numeric_limits<double>::infinity();
+  sim2servo::export_actuatorid(model, dir / "sim2servo_test_016_plain.xml", values);
+
+  // A 0.1 rad step on every joint at t0. The ramped goal covers it in 2 sqrt(0.1 / 40) = 100 ms and
+  // is halfway, 0.05 rad, after 50 ms; the joint, behind its goal, cannot be further than that.
+  constexpr double kStep = 0.1;
+  constexpr double kT0 = 0.1;
+  auto moves = [&](const fs::path& calibrated) {
+    auto config = so101();
+    config.sim_model = calibrated;
+    sim2servo::MujocoBus bus(config);
+    sim2servo::Reading r;
+    bus.clock().sleep_until(kT0);
+    bus.read(r);
+    const std::vector<double> before = r.position;
+    std::vector<double> goal;
+    for (const auto& j : config.joints) goal.push_back(j.home + kStep);
+    bus.write(goal);
+    std::vector<double> mid(6);
+    std::vector<double> late(6);
+    bus.clock().sleep_until(kT0 + 0.05);
+    bus.read(r);
+    for (std::size_t j = 0; j < 6; ++j) mid[j] = r.position[j] - before[j];
+    bus.clock().sleep_until(kT0 + 1.5);
+    bus.read(r);
+    for (std::size_t j = 0; j < 6; ++j) late[j] = r.position[j] - before[j];
+    return std::pair{mid, late};
+  };
+  const auto [ramped_mid, ramped_late] = moves(dir / "sim2servo_test_016.xml");
+  const auto [plain_mid, plain_late] = moves(dir / "sim2servo_test_016_plain.xml");
+  double ramped_sum = 0.0;
+  double plain_sum = 0.0;
+  for (std::size_t j = 0; j < 6; ++j) {
+    INFO(kFits[j].joint << ": ramped " << ramped_mid[j] << ", plain " << plain_mid[j]);
+    CHECK(ramped_mid[j] < 0.5 * kAcceleration * 0.05 * 0.05 + 0.002);
+    CHECK(ramped_mid[j] <= plain_mid[j] + 1e-3);
+    CHECK(ramped_late[j] == Approx(kStep).margin(0.02));
+    CHECK(plain_late[j] == Approx(kStep).margin(0.02));
+    ramped_sum += ramped_mid[j];
+    plain_sum += plain_mid[j];
+  }
+  CHECK(plain_sum > ramped_sum + 0.1);
+  fs::remove(dir / "sim2servo_test_016.xml");
+  fs::remove(dir / "sim2servo_test_016_plain.xml");
+}
+
 TEST_CASE("MujocoBus rejects a config that does not match the model") {
   auto config = so101();
   config.joints[0].name = "no_such_joint";

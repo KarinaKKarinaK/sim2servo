@@ -114,3 +114,73 @@ def test_calibrate_without_actuatorid(tmp_path, monkeypatch, capsys):
     assert cli.main(["calibrate", "--logs", str(tmp_path)]) == 1
     assert "pip install actuatorid" in capsys.readouterr().err
     assert cli.main(["calibrate", "--logs", str(tmp_path / "empty")]) == 1
+
+
+FOLLOWER = ROOT / "examples/so101_follower"  # ActuatorID 0.16 fit of an SO-101 follower
+
+
+def test_export_actuatorid_016_values(tmp_path):
+    # 0.16 writes heldout_mrad and an integer acceleration ("acceleration = 40")
+    joints = sim2servo.export(FOLLOWER / "follower.toml", MODEL, tmp_path / "cal.xml")
+    m = mujoco.MjModel.from_xml_path(str(tmp_path / "cal.xml"))
+    for name in joints:
+        assert m.numeric(f"sim2servo_acceleration_{name}").data[0] == 40.0
+
+
+def _swing(model):
+    result = Robot(FOLLOWER / "so101_wrist.yaml", model=model).run(FOLLOWER / "wrist_swing.onnx", duration=4)
+    w = 3  # wrist_flex, of 6 joints
+    goals = result.goal[w::6]
+    flips = sum(1 for a, b in zip(goals, goals[1:]) if a != b)
+    return flips, max(result.position[w::6]), min(result.position[w::6])
+
+
+def test_follower_example_swings_slower_with_the_firmware_ramp(tmp_path):
+    with open(FOLLOWER / "follower.toml", "rb") as f:
+        table = tomllib.load(f)
+    plain = tmp_path / "follower_plain.toml"
+    plain.write_text("".join(f'[[joint]]\nname = "{j["name"]}"\n' + "".join(
+        f"{k} = {v}\n" for k, v in j.items() if k not in ("name", "acceleration")) + "\n" for j in table["joint"]))
+    sim2servo.export(FOLLOWER / "follower.toml", MODEL, tmp_path / "ramped.xml")
+    sim2servo.export(plain, MODEL, tmp_path / "plain.xml")
+    ramped_flips, ramped_max, ramped_min = _swing(tmp_path / "ramped.xml")
+    plain_flips, plain_max, plain_min = _swing(tmp_path / "plain.xml")
+    assert ramped_flips >= 6 and plain_flips >= 6           # it swings on both models
+    assert ramped_max > 0.15 and ramped_min < -0.15
+    assert ramped_flips < plain_flips                        # the ramp slows every reversal
+
+
+def test_calibrate_with_model_writes_the_acceleration_limit(tmp_path, monkeypatch, capsys):
+    import importlib.util
+    import sys
+    import types
+
+    calls = []
+
+    def fake_calibrate(argv):  # stands in for actuatorid-calibrate: writes <out>.toml
+        calls.append(argv)
+        out = argv[argv.index("--out") + 1]
+        Path(f"{out}.toml").write_bytes((FOLLOWER / "follower.toml").read_bytes())
+        model = Path(argv[argv.index("--model") + 1])
+        model.with_name(f"{Path(out).name}_model.xml").write_text("<mujoco/>")  # no ramp in it
+        return None
+
+    package = types.ModuleType("actuatorid")
+    module = types.ModuleType("actuatorid.calibrate")
+    module.main = fake_calibrate
+    package.calibrate = module
+    monkeypatch.setitem(sys.modules, "actuatorid", package)
+    monkeypatch.setitem(sys.modules, "actuatorid.calibrate", module)
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: object() if name == "actuatorid" else real(name, *a))
+    (tmp_path / "logs").mkdir()
+    for i in range(2):
+        (tmp_path / "logs" / f"run{i}.csv").write_text("t\n")
+    model = tmp_path / "so101.xml"
+    model.write_bytes(MODEL.read_bytes())
+    out = tmp_path / "my_arm"
+    assert cli.main(["calibrate", "--logs", str(tmp_path / "logs"), "--out", str(out), "--model", str(model)]) == 0
+    assert calls and "--model" in calls[0]
+    m = mujoco.MjModel.from_xml_path(str(tmp_path / "my_arm_model.xml"))
+    assert m.numeric("sim2servo_acceleration_wrist_flex").data[0] == 40.0
+    assert "acceleration limits included" in capsys.readouterr().out

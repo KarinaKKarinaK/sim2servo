@@ -33,13 +33,17 @@ was tuned on neither settles reliably. So this shows that the actuator values ma
 transfers to the real arm; that is the v0.1 hardware test. Policies are 5-gain linear controllers tuned
 by cross-entropy search.
 
-To train with a measured delay, export it into a copy of the model and train on that:
+To train with your own arm's values, fit them with ActuatorID, export them into a copy of the beam
+model and train on that:
 
 ```bash
-sim2servo probe --robot so101 --port /dev/ttyACM0 --joint wrist_flex
-sim2servo export --from probe.toml --to mujoco --out so101_beam_delay.xml
-python examples/beam/train.py --model so101_beam_delay.xml
+sim2servo calibrate --logs runs/ --out my_arm
+sim2servo export --from my_arm.toml --to mujoco --model robots/models/so101_beam.xml --out so101_beam_cal.xml
+python examples/beam/train.py --model so101_beam_cal.xml
 ```
+
+Without an arm, `examples/so101_follower/follower.toml` (a published SO-101 follower fit) works in place of
+`my_arm.toml`.
 
 In the simplified model the ball slides on a joint instead of rolling, and the arm links are
 gravity-compensated. On hardware the ball position needs a sensor (camera or distance sensor); that is part of v0.1.

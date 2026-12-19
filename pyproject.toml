@@ -17,6 +17,11 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Operating System :: POSIX :: Linux",
   "Operating System :: MacOS",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Scientific/Engineering :: Robotics"
 ]
 
@@ -40,3 +45,21 @@ sdist.exclude = ["build", ".github"]
 [tool.scikit-build.cmake.define]
 SIM2SERVO_BUILD_PYTHON = "ON"
 SIM2SERVO_BUILD_TESTS = "OFF"
+
+[tool.cibuildwheel]
+build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp315-*"]
+skip = ["*-musllinux_*"]
+build-verbosity = 1
+test-requires = ["pytest"]
+test-command = "pytest -q {project}/python/tests"
+
+# libmujoco comes from the mujoco wheel at run time and libonnxruntime is already installed next to
+# the extension, so the repair tools must not bundle or look for either.
+[tool.cibuildwheel.linux]
+archs = ["native"]
+repair-wheel-command = "auditwheel repair --exclude libmujoco.so.4.1.0 --exclude libonnxruntime.so.1 -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.macos]
+archs = ["arm64"]
+environment = { MACOSX_DEPLOYMENT_TARGET = "14.0" }
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} --ignore-missing-dependencies --no-sanitize-rpaths --exclude libmujoco --exclude libonnxruntime -w {dest_dir} -v {wheel}"

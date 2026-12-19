@@ -61,7 +61,7 @@ std::unique_ptr<Bus> open_bus(const RobotConfig& config, const std::string& port
 #else
   (void)port;
   throw std::runtime_error(
-      "sim2servo was built without FeetechBus (Linux only, SIM2SERVO_WITH_FEETECH)");
+      "sim2servo was built without FeetechBus (Linux and macOS, SIM2SERVO_WITH_FEETECH)");
 #endif
 }
 

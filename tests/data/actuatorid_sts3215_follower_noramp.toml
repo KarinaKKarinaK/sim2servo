@@ -1,0 +1,86 @@
+# Values fitted by `actuatorid-calibrate --acceleration none` on the same SO-101 follower logs as
+# "sts3215-follower", with no firmware ramp in the model, copied unchanged from the source file below.
+# For simulators that run a plain MJCF or PD actuator with no acceleration limit: as a plain MJCF in
+# MuJoCo Menagerie's so101.xml they track the real arm better than "sts3215-follower" does
+# (validation/menagerie_plain.py). With the ramp available, use "sts3215-follower".
+[metadata]
+servo = "sts3215"
+role = "follower-noramp"
+arm = "SO-101 follower"
+firmware_ramp = "Not modelled: fitted with no acceleration limit, for plain MJCF and PD actuators"
+date = "2026-12-19"
+source = "hardware/logs_2026_12_15/manual/follower_noramp.toml"
+heldout_mrad = 10.92  # all joints, RMS of the per-joint heldout_mrad on the log kept out
+
+[[joint]]
+name = "shoulder_pan"
+kp = 72.55482124
+kv = 4.325087776
+damping = 1.615349528e-08
+friction = 0.3392242603
+limit = 1.01392564
+delay = 0.01518679004
+armature = 0.03399436797
+kp_load = 0
+heldout_mrad = 6.559436219
+
+[[joint]]
+name = "shoulder_lift"
+kp = 45.61699421
+kv = 0.824616075
+damping = 0.6119578709
+friction = 4.093897876e-10
+limit = 2.382453248
+delay = 0.03958539003
+armature = 0.03399436797
+kp_load = 0
+heldout_mrad = 14.00953819
+
+[[joint]]
+name = "elbow_flex"
+kp = 40.48771219
+kv = 0.8713414797
+damping = 0.5998063726
+friction = 0.0105033162
+limit = 2.329767907
+delay = 0.03532440443
+armature = 0.03399436797
+kp_load = 0
+heldout_mrad = 17.14288381
+
+[[joint]]
+name = "wrist_flex"
+kp = 52.78285497
+kv = 3.261551691
+damping = 0.01294933658
+friction = 0.3324063174
+limit = 0.9784982027
+delay = 0.01562283565
+armature = 0.03399436797
+kp_load = 0
+heldout_mrad = 10.41237742
+
+[[joint]]
+name = "wrist_roll"
+kp = 85.90482111
+kv = 5.276914111
+damping = 1.906496332e-10
+friction = 0.2643050249
+limit = 0.8569789475
+delay = 0.01352885629
+armature = 0.03399436797
+kp_load = 0
+heldout_mrad = 6.18220594
+
+[[joint]]
+name = "gripper"
+kp = 74.38489627
+kv = 4.69162767
+damping = 7.211974285e-10
+friction = 0.2744467903
+limit = 0.833634643
+delay = 0.01158024529
+armature = 0.03399436797
+kp_load = 0
+heldout_mrad = 5.964265902
+

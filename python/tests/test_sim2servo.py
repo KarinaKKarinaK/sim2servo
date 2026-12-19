@@ -184,3 +184,61 @@ def test_calibrate_with_model_writes_the_acceleration_limit(tmp_path, monkeypatc
     m = mujoco.MjModel.from_xml_path(str(tmp_path / "my_arm_model.xml"))
     assert m.numeric("sim2servo_acceleration_wrist_flex").data[0] == 40.0
     assert "acceleration limits included" in capsys.readouterr().out
+
+
+NORAMP = ROOT / "tests/data/actuatorid_sts3215_follower_noramp.toml"  # ActuatorID 0.19.2 library entry
+
+
+@pytest.fixture
+def fake_library(monkeypatch):
+    """An actuatorid package whose library has a follower and a follower-noramp entry."""
+    import sys
+    import types
+    files = {"sts3215-follower": FOLLOWER / "follower.toml", "sts3215-follower-noramp": NORAMP}
+
+    def path(name):
+        name = name.removeprefix("library:")
+        if name not in files:
+            raise ValueError(f"no library entry {name!r}")
+        return files[name]
+
+    package = types.ModuleType("actuatorid")
+    package.library = types.SimpleNamespace(path=path)
+    monkeypatch.setitem(sys.modules, "actuatorid", package)
+    monkeypatch.setitem(sys.modules, "actuatorid.library", package.library)
+
+
+def test_export_library_entries(tmp_path, fake_library):
+    ramped = sim2servo.load_actuatorid("library:sts3215-follower")
+    noramp = sim2servo.load_actuatorid("library:sts3215-follower-noramp")
+    assert [v.acceleration for v in ramped] == [40.0] * 6
+    assert all(v.acceleration == float("inf") for v in noramp)
+    with open(NORAMP, "rb") as f:
+        kp = {j["name"]: j["kp"] for j in tomllib.load(f)["joint"]}
+    sim2servo.export("library:sts3215-follower-noramp", MODEL, tmp_path / "noramp.xml")
+    m = mujoco.MjModel.from_xml_path(str(tmp_path / "noramp.xml"))
+    for name, value in kp.items():
+        assert m.actuator_gainprm[m.actuator(name).id, 0] == pytest.approx(value, rel=1e-5)
+        assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_NUMERIC, f"sim2servo_acceleration_{name}") == -1
+    assert cli.main(["export", "--from", "library:sts3215-follower", "--model", str(MODEL),
+                     "--out", str(tmp_path / "ramped.xml")]) == 0
+    assert cli.main(["export", "--from", "library:nope", "--model", str(MODEL),
+                     "--out", str(tmp_path / "x.xml")]) == 1
+
+
+def test_library_entry_without_actuatorid(tmp_path, monkeypatch, capsys):
+    import sys
+    monkeypatch.setitem(sys.modules, "actuatorid", None)  # import fails as if not installed
+    with pytest.raises(RuntimeError, match="pip install actuatorid"):
+        sim2servo.load_actuatorid("library:sts3215-follower")
+    assert cli.main(["export", "--from", "library:sts3215-follower", "--model", str(MODEL),
+                     "--out", str(tmp_path / "x.xml")]) == 1
+    assert "needs the actuatorid package" in capsys.readouterr().err
+
+
+def test_real_library_entries(tmp_path):
+    library = pytest.importorskip("actuatorid.library")
+    for name in ("sts3215-follower", "sts3215-follower-noramp", "sts3215-leader-noramp"):
+        if name not in library.entries():
+            pytest.skip(f"actuatorid {name} entry needs actuatorid 0.19.2 or newer")
+        assert len(sim2servo.export(f"library:{name}", MODEL, tmp_path / f"{name}.xml")) == 6

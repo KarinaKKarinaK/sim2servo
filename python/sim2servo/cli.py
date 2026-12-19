@@ -3,6 +3,7 @@
     sim2servo run    --robot so101 --policy beam.onnx     # run a policy at a fixed rate, log every tick
     sim2servo run    --robot so101 --policy excite --port /dev/tty.usbmodem1  # log ActuatorID data
     sim2servo export --from my_arm.toml --to mujoco --model so101.xml --out so101_cal.xml
+    sim2servo export --from library:sts3215-follower --model so101.xml   # ActuatorID library entry
     sim2servo probe  --robot so101 --port /dev/ttyACM0   # quick check: loop timing, motion onset
 
 Without --port, probe and run use the robot's MuJoCo model (MujocoBus), or --model.
@@ -95,7 +96,7 @@ def main(argv=None):
     p.set_defaults(func=_probe)
 
     e = sub.add_parser("export", help="write ActuatorID's fitted values into a MuJoCo model")
-    e.add_argument("--from", dest="source", required=True, help="ActuatorID values TOML")
+    e.add_argument("--from", dest="source", required=True, help="ActuatorID values TOML, or a library entry such as library:sts3215-follower")
     e.add_argument("--to", choices=["mujoco"], default="mujoco")
     e.add_argument("--model", required=True, help="MuJoCo XML to calibrate")
     e.add_argument("--out", help="output XML (default: <model>_calibrated.xml next to the model)")

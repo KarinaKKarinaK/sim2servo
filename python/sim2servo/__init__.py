@@ -1,8 +1,9 @@
 """One control loop for MuJoCo and Feetech or Dynamixel servo robots, logged for ActuatorID.
 
     from sim2servo import Robot, export
-    Robot("so101", port="/dev/ttyACM0").run("beam.onnx", hz=50, log="run.csv")  # hardware (Linux)
+    Robot("so101", port="/dev/ttyACM0").run("beam.onnx", hz=50, log="run.csv")  # hardware
     export("my_arm.toml", "so101.xml", "so101_cal.xml")       # ActuatorID values -> MuJoCo model
+    export("library:sts3215-follower", "so101.xml", "so101_cal.xml")  # ActuatorID library entry
     Robot("so101", model="so101_cal.xml").run("beam.onnx", hz=50)  # simulation (MujocoBus)
 """
 
@@ -14,7 +15,7 @@ import mujoco  # noqa: F401  the extension links the libmujoco shipped in this p
 from . import _core
 
 __version__ = "0.0.1"
-__all__ = ["Robot", "export", "robot_config_path", "ROBOTS"]
+__all__ = ["Robot", "export", "load_actuatorid", "values_path", "robot_config_path", "ROBOTS"]
 
 ROBOTS = Path(__file__).parent / "robots"
 
@@ -72,10 +73,27 @@ class Robot:
 
 
 ACTUATORID_FIELDS = ("kp", "kv", "damping", "friction", "limit", "delay", "armature")
+LIBRARY_PREFIX = "library:"
+
+
+def values_path(values):
+    """Path of an ActuatorID values file: a file path, or a library entry such as
+    "library:sts3215-follower", resolved through the installed actuatorid package."""
+    if not str(values).startswith(LIBRARY_PREFIX):
+        return Path(values)
+    try:
+        from actuatorid import library
+    except ImportError:
+        raise RuntimeError(f"{values} is an ActuatorID library entry, which needs the actuatorid package: "
+                           "pip install actuatorid (or pass the path of a values .toml)") from None
+    return Path(library.path(str(values)))
 
 
 def load_actuatorid(values):
-    """The [[joint]] tables of an ActuatorID values file (actuatorid-calibrate's my_arm.toml)."""
+    """The [[joint]] tables of an ActuatorID values file (actuatorid-calibrate's my_arm.toml) or of a
+    library entry ("library:sts3215-follower"). Entries without `acceleration`, such as the "-noramp"
+    ones, get no firmware ramp."""
+    values = values_path(values)
     with open(values, "rb") as f:
         data = tomllib.load(f)
     if not isinstance(data.get("joint"), list):
@@ -99,7 +117,7 @@ def load_actuatorid(values):
 
 
 def export(values, model, out):
-    """Write a calibrated copy of a MuJoCo model from an ActuatorID values file, with the mapping of
+    """Write a calibrated copy of a MuJoCo model from an ActuatorID values file or library entry, with the mapping of
     ActuatorID's own export (actuatorid.sim.apply_values). Acceleration limits, which MuJoCo has no
     field for, go into custom numerics that MujocoBus applies. Returns the joints written."""
     return _core.export_actuatorid(str(model), str(out), load_actuatorid(values))

@@ -109,7 +109,7 @@ hardware_interface::CallbackReturn Sim2servoSystem::on_configure(
 #ifdef SIM2SERVO_HAS_FEETECH
         bus_ = std::make_unique<sim2servo::FeetechBus>(config_, port_);
 #else
-        throw std::runtime_error("sim2servo was built without FeetechBus (Linux only)");
+        throw std::runtime_error("sim2servo was built without FeetechBus (Linux and macOS)");
 #endif
       } else {
 #ifdef SIM2SERVO_HAS_DYNAMIXEL

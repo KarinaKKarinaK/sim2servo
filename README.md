@@ -40,7 +40,8 @@ controller works; a gain on the real arm is not shown yet and is the v0.1 test. 
 
 No robot needed: without `--port` every command runs against the robot's MuJoCo model. On hardware, `run` and `probe` move the arm from where it rests to its home pose over 3 s, back afterwards, and switch the motors off on exit.
 
-Not on PyPI; install from source (needs a C++17 compiler and CMake 3.20 or newer):
+Not on PyPI. Install from source (needs a C++17 compiler and CMake 3.20 or newer), or take a wheel
+for Linux (x86_64, aarch64) or macOS (arm64) from the artifacts of the [Wheels](.github/workflows/wheels.yml) workflow:
 
 ```bash
 git clone https://github.com/KarinaKKarinaK/sim2servo.git && cd sim2servo
@@ -73,6 +74,7 @@ flowchart LR
 | `sim2servo run --robot so101 --port P --policy excite` | No policy file: small multisine around home on every joint (`excite: {amplitude: 0.05}` in the YAML, rad). Logs `run.csv` for ActuatorID without sensors. |
 | `sim2servo calibrate --logs runs/ --out my_arm` | Fits the logs with ActuatorID (`pip install actuatorid`). |
 | `sim2servo export --from my_arm.toml --to mujoco --model so101.xml --out so101_cal.xml` | Writes a calibrated copy of the MuJoCo model. |
+| `sim2servo export --from library:sts3215-follower --model so101.xml` | The same with values from ActuatorID's library (`pip install actuatorid`), no arm needed. |
 | `sim2servo run --robot so101 --model so101_cal.xml --policy p.onnx` | The same loop on the calibrated sim. |
 | `sim2servo probe --robot so101 --port P` | Timing check: loop period, jitter, overruns, command-to-motion onset. |
 
@@ -105,6 +107,20 @@ ActuatorID writes the acceleration limit (about 40 rad/s^2 on the SO-101) into `
 stores it in the model and `MujocoBus` rate-limits each command with it, as the servo firmware does.
 `calibrate --model` does the same for its calibrated copy. Steps 2 and 3 are covered by the tests;
 step 4 has not been run on hardware yet.
+
+Without an arm to fit, take measured values from ActuatorID's library (actuatorid 0.19.2 or newer for
+the `-noramp` entries). Any `--from` or `export()` values argument takes a `library:` name:
+
+| Entry | Use |
+|---|---|
+| `library:sts3215-follower`, `library:sts3215-leader` | Fitted with the firmware acceleration ramp, which `export` stores and `MujocoBus` applies. |
+| `library:sts3215-follower-noramp`, `library:sts3215-leader-noramp` | Fitted without the ramp, for a plain MJCF. `export` writes no acceleration limit. |
+
+```python
+import sim2servo
+sim2servo.export("library:sts3215-follower", "so101.xml", "so101_cal.xml")
+joints = sim2servo.load_actuatorid("library:sts3215-follower-noramp")   # ActuatorValues per joint
+```
 
 `probe` onset is not the actuator delay. On the SO-101 motion starts 45 to 50 ms after a step, but
 most of that is the firmware's acceleration ramp. ActuatorID fits delay and acceleration limit

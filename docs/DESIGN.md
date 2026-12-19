@@ -133,7 +133,7 @@ radians per second in the joint frame of the YAML; offset and sign conversion li
   MuJoCo's actuator delay.
 - `FeetechBus` wraps Feetech's FTServo_Linux SDK (MIT, fetched at a pinned commit and checksum):
   one sync read of position and speed (4 bytes from address 56) and one sync write of goal positions
-  per tick. A failed read throws, which stops the run. Linux and macOS, untested on hardware.
+  per tick. A failed read throws, which stops the run. Linux and macOS; run on a real SO-101 on macOS.
   The SDK does all byte I/O through virtual methods (`writeSCS`, `readSCS`, `rFlushSCS`,
   `wFlushSCS`). A second constructor takes an SDK object by reference, so `tests/test_feetech.cpp`
   overrides those methods with fake servos and checks the real packets: ping and torque enable,
@@ -149,7 +149,7 @@ radians per second in the joint frame of the YAML; offset and sign conversion li
   does. Rates up to 230400 go through `tcsetattr` directly. The SDK then does its I/O on that fd
   unchanged. On macOS `tests/test_feetech.cpp` also opens an `openpty` pair: raw 8N1 at 115200,
   the `IOSSIOSPEED` failure named (a pseudo-terminal does not support it; a USB adapter does), and
-  a missing port. 1 Mbaud on a real adapter is untested.
+  a missing port. 1 Mbaud on a real adapter has run on macOS ([BENCHMARKS.md](BENCHMARKS.md)).
 - `DynamixelBus` wraps ROBOTIS' DynamixelSDK 4.1.0 (Apache-2.0, fetched at a pinned commit and
   checksum) for Dynamixel X-series servos on Protocol 2.0. Addresses are from the X-series control
   table: Drive Mode 10, Operating Mode 11, Torque Enable 64, Profile Acceleration 108, Profile

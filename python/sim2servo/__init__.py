@@ -14,7 +14,7 @@ import mujoco  # noqa: F401  the extension links the libmujoco shipped in this p
 
 from . import _core
 
-__version__ = "0.0.1"
+__version__ = "0.0.2"
 __all__ = ["Robot", "export", "load_actuatorid", "values_path", "robot_config_path", "ROBOTS"]
 
 ROBOTS = Path(__file__).parent / "robots"

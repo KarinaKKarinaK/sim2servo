@@ -7,10 +7,16 @@
     Robot("so101", model="so101_cal.xml").run("beam.onnx", hz=50)  # simulation (MujocoBus)
 """
 
+import os
+import sys
 import tomllib
 from pathlib import Path
 
-import mujoco  # noqa: F401  the extension links the libmujoco shipped in this package
+import mujoco  # the extension links the libmujoco shipped in this package
+
+if sys.platform == "win32":
+    # Windows does not search other packages for an extension's DLLs; mujoco.dll is in mujoco's.
+    os.add_dll_directory(os.path.dirname(mujoco.__file__))
 
 from . import _core
 

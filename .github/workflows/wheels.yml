@@ -11,6 +11,7 @@ on:
       - cmake/**
       - core/CMakeLists.txt
       - python/CMakeLists.txt
+      - python/sim2servo/__init__.py
       - .github/workflows/wheels.yml
 
 permissions:
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: pypa/cibuildwheel@v4.4.0

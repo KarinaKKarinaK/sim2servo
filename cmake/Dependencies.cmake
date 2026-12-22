@@ -23,7 +23,12 @@ unset(CMAKE_POLICY_VERSION_MINIMUM)
 # ONNX Runtime: official prebuilt release.
 if(SIM2SERVO_WITH_ONNX)
   set(SIM2SERVO_ORT_VERSION 1.23.2)
-  if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+  set(_ort_ext tgz)
+  if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+    set(_ort_platform win-x64)
+    set(_ort_ext zip)
+    set(_ort_sha 0b38df9af21834e41e73d602d90db5cb06dbd1ca618948b8f1d66d607ac9f3cd)
+  elseif(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
     set(_ort_platform osx-arm64)
     set(_ort_sha b4d513ab2b26f088c66891dbbc1408166708773d7cc4163de7bdca0e9bbb7856)
   elseif(APPLE)
@@ -40,12 +45,14 @@ if(SIM2SERVO_WITH_ONNX)
   endif()
   set(_ort_name onnxruntime-${_ort_platform}-${SIM2SERVO_ORT_VERSION})
   FetchContent_Declare(onnxruntime
-    URL https://github.com/microsoft/onnxruntime/releases/download/v${SIM2SERVO_ORT_VERSION}/${_ort_name}.tgz
+    URL https://github.com/microsoft/onnxruntime/releases/download/v${SIM2SERVO_ORT_VERSION}/${_ort_name}.${_ort_ext}
     URL_HASH SHA256=${_ort_sha}
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
   FetchContent_MakeAvailable(onnxruntime)
   if(APPLE)
     set(SIM2SERVO_ORT_LIBRARY ${onnxruntime_SOURCE_DIR}/lib/libonnxruntime.${SIM2SERVO_ORT_VERSION}.dylib)
+  elseif(WIN32)
+    set(SIM2SERVO_ORT_LIBRARY ${onnxruntime_SOURCE_DIR}/lib/onnxruntime.dll)
   else()
     set(SIM2SERVO_ORT_LIBRARY ${onnxruntime_SOURCE_DIR}/lib/libonnxruntime.so.${SIM2SERVO_ORT_VERSION})
   endif()
@@ -53,10 +60,15 @@ if(SIM2SERVO_WITH_ONNX)
   set_target_properties(onnxruntime::onnxruntime PROPERTIES
     IMPORTED_LOCATION ${SIM2SERVO_ORT_LIBRARY}
     INTERFACE_INCLUDE_DIRECTORIES ${onnxruntime_SOURCE_DIR}/include)
+  if(WIN32)
+    set_target_properties(onnxruntime::onnxruntime PROPERTIES
+      IMPORTED_IMPLIB ${onnxruntime_SOURCE_DIR}/lib/onnxruntime.lib)
+  endif()
 endif()
 
 # MuJoCo: the library and headers shipped in the `mujoco` Python wheel, or MUJOCO_DIR.
 if(SIM2SERVO_WITH_MUJOCO)
+  set(SIM2SERVO_MUJOCO_VERSION 4.1.0)
   set(MUJOCO_DIR "" CACHE PATH "Directory with libmujoco and include/mujoco (default: the mujoco Python package)")
   if(NOT MUJOCO_DIR)
     find_package(Python 3.9 REQUIRED COMPONENTS Interpreter)
@@ -69,7 +81,8 @@ if(SIM2SERVO_WITH_MUJOCO)
     endif()
     set(MUJOCO_DIR ${_mujoco_dir} CACHE PATH "" FORCE)
   endif()
-  file(GLOB _mujoco_libs "${MUJOCO_DIR}/libmujoco.so.*" "${MUJOCO_DIR}/libmujoco.*.dylib")
+  file(GLOB _mujoco_libs "${MUJOCO_DIR}/libmujoco.so.*" "${MUJOCO_DIR}/libmujoco.*.dylib"
+       "${MUJOCO_DIR}/mujoco.dll")
   if(NOT _mujoco_libs OR NOT EXISTS "${MUJOCO_DIR}/include/mujoco/mujoco.h")
     message(FATAL_ERROR "No libmujoco and include/mujoco/mujoco.h in ${MUJOCO_DIR}")
   endif()
@@ -80,6 +93,24 @@ if(SIM2SERVO_WITH_MUJOCO)
   set_target_properties(mujoco::mujoco PROPERTIES
     IMPORTED_LOCATION ${SIM2SERVO_MUJOCO_LIBRARY}
     INTERFACE_INCLUDE_DIRECTORIES ${MUJOCO_DIR}/include)
+  # The Windows wheel ships mujoco.dll without an import library. The MuJoCo release zip of the same
+  # version has lib/mujoco.lib, which names mujoco.dll and imports every symbol by name; the wheel's
+  # DLL exports the same 843 symbols, so the extension links against it and loads the wheel's DLL.
+  if(WIN32)
+    if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+      message(FATAL_ERROR "No MuJoCo import library configured for Windows ${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    FetchContent_Declare(mujoco_release
+      URL https://github.com/google-deepmind/mujoco/releases/download/${SIM2SERVO_MUJOCO_VERSION}/mujoco-${SIM2SERVO_MUJOCO_VERSION}-windows-x86_64.zip
+      URL_HASH SHA256=1c5c6ec5da048e242082ea794e92fc52fe4bb0e90f4cf474407b233edc52e748
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(mujoco_release)
+    if(NOT EXISTS "${mujoco_release_SOURCE_DIR}/lib/mujoco.lib")
+      message(FATAL_ERROR "No lib/mujoco.lib in ${mujoco_release_SOURCE_DIR}")
+    endif()
+    set_target_properties(mujoco::mujoco PROPERTIES
+      IMPORTED_IMPLIB ${mujoco_release_SOURCE_DIR}/lib/mujoco.lib)
+  endif()
 endif()
 
 # The macOS wheel's libmujoco has the install name @rpath/mujoco.framework/..., a path that only

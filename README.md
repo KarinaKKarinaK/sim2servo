@@ -41,7 +41,8 @@ controller works; a gain on the real arm is not shown yet and is the v0.1 test. 
 No robot needed: without `--port` every command runs against the robot's MuJoCo model. On hardware, `run` and `probe` move the arm from where it rests to its home pose over 3 s, back afterwards, and switch the motors off on exit.
 
 Not on PyPI. Install from source (needs a C++17 compiler and CMake 3.20 or newer), or take a wheel
-for Linux (x86_64, aarch64) or macOS (arm64) from the artifacts of the [Wheels](.github/workflows/wheels.yml) workflow:
+for Linux (x86_64, aarch64), macOS (arm64) or Windows (AMD64) from the artifacts of the [Wheels](.github/workflows/wheels.yml) workflow.
+The Windows wheel runs MuJoCo, ONNX policies and `export`; it has no Feetech or Dynamixel bus, so `--port` gives a clear error there:
 
 ```bash
 git clone https://github.com/KarinaKKarinaK/sim2servo.git && cd sim2servo
@@ -132,7 +133,7 @@ separately, so use it, not `probe`, for calibration. Details in [docs/DESIGN.md]
 |---|---|---|---|---|
 | Feetech STS3215 (STS/SMS protocol) | `FeetechBus` | SO-101, LeKiwi, Open Duck Mini | Linux, macOS | SO-101 follower and leader, macOS (2026-12-15) |
 | Dynamixel X-series (XL330, XL430, XM430), Protocol 2.0 | `DynamixelBus` | Koch v1.1, WidowX, OpenManipulator | Linux, macOS | not yet |
-| MuJoCo | `MujocoBus` | any robot with a model | Linux, macOS | n/a |
+| MuJoCo | `MujocoBus` | any robot with a model | Linux, macOS, Windows | n/a |
 
 Choose the servos in the robot YAML with `bus: {type: feetech}` (default) or `bus: {type: dynamixel}`.
 [robots/so101.yaml](robots/so101.yaml) is the reference config. [robots/koch_follower.yaml](robots/koch_follower.yaml)
@@ -159,7 +160,9 @@ whether there is a performance case. Until then sim2servo makes no speed claim.
 
 ## Build from source
 
-Needs CMake 3.20+, a C++17 compiler and Python 3.11+, on Linux or macOS.
+Needs CMake 3.20+, a C++17 compiler and Python 3.11+, on Linux or macOS. Windows (MSVC, x64) builds
+without the serial buses; CMake also downloads the pinned MuJoCo release zip for its `mujoco.lib`,
+since the Windows `mujoco` wheel ships `mujoco.dll` without an import library.
 
 ```bash
 pip install mujoco==4.1.0     # MuJoCo headers and library (or set MUJOCO_DIR)
@@ -172,8 +175,8 @@ ctest --test-dir build --output-on-failure
 |---|---|---|
 | `SIM2SERVO_WITH_MUJOCO` | ON | |
 | `SIM2SERVO_WITH_ONNX` | ON | downloads a pinned ONNX Runtime |
-| `SIM2SERVO_WITH_FEETECH` | ON | Linux and macOS; on macOS the port is opened without the SDK's Linux-only baud rates |
-| `SIM2SERVO_WITH_DYNAMIXEL` | ON | |
+| `SIM2SERVO_WITH_FEETECH` | ON (OFF on Windows) | Linux and macOS; on macOS the port is opened without the SDK's Linux-only baud rates |
+| `SIM2SERVO_WITH_DYNAMIXEL` | ON (OFF on Windows) | Linux and macOS |
 
 Layout: `core/` C++ library, `python/` bindings and CLI, `ros2/` ROS 2 package, `robots/` YAML configs, `examples/beam/`
 training and policy, `tests/` Catch2 and pytest, `benchmarks/` loop timing.

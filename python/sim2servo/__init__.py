@@ -5,6 +5,7 @@
     export("my_arm.toml", "so101.xml", "so101_cal.xml")       # ActuatorID values -> MuJoCo model
     export("library:sts3215-follower", "so101.xml", "so101_cal.xml")  # ActuatorID library entry
     Robot("so101", model="so101_cal.xml").run("beam.onnx", hz=50)  # simulation (MujocoBus)
+    Robot("so101", model="so101_1ms.xml", firmware="my_arm.toml").run("beam.onnx")  # firmware servo model
 """
 
 import os
@@ -21,7 +22,7 @@ if sys.platform == "win32":
 from . import _core
 
 __version__ = "0.0.5"
-__all__ = ["Robot", "export", "load_actuatorid", "values_path", "robot_config_path", "ROBOTS"]
+__all__ = ["Robot", "export", "load_actuatorid", "load_firmware", "values_path", "robot_config_path", "ROBOTS"]
 
 ROBOTS = Path(__file__).parent / "robots"
 
@@ -46,9 +47,14 @@ class Robot:
     realtime=True (or `realtime: true` in the YAML) paces a simulation by the wall clock and, on
     Linux, sets up mlockall, SCHED_FIFO and CPU pinning before each run (a warning, not an error,
     if not permitted). The run thread keeps that priority and pinning afterwards.
+
+    firmware= (simulation only) takes an ActuatorID firmware-model values file (model = "firmware",
+    from `actuatorid-calibrate --actuator firmware`): each joint's actuator then becomes a torque
+    motor driven by the STS3215's own 1 kHz position loop, see `load_firmware`. The MuJoCo timestep
+    must be 1 ms or 1 ms divided by a whole number.
     """
 
-    def __init__(self, robot, port=None, model=None, command_delay=0.0, realtime=False):
+    def __init__(self, robot, port=None, model=None, command_delay=0.0, realtime=False, firmware=None):
         self.config = _core.load_config(str(robot_config_path(robot)))
         if realtime:
             self.config.realtime = True
@@ -56,8 +62,11 @@ class Robot:
             self.config.sim_model = str(Path(model).resolve())
         self.simulated = port is None
         if self.simulated:
-            self._robot = _core.Robot.sim(self.config, command_delay, realtime)
+            values = None if firmware is None else load_firmware(firmware)
+            self._robot = _core.Robot.sim(self.config, command_delay, realtime, values)
         else:
+            if firmware is not None:
+                raise ValueError("firmware= models the servos in simulation; on hardware the servos run their own firmware")
             self._robot = _core.Robot.hardware(self.config, port)
 
     def run(self, policy, hz=None, duration=10.0, log=None):
@@ -102,6 +111,9 @@ def load_actuatorid(values):
     values = values_path(values)
     with open(values, "rb") as f:
         data = tomllib.load(f)
+    if data.get("model") == "firmware":
+        raise ValueError(f"{values} holds ActuatorID firmware-model values, which have no MuJoCo actuator form; "
+                         "simulate them with Robot(..., firmware=path) or actuatorid.sim.firmware_controller")
     if not isinstance(data.get("joint"), list):
         if "delay" in data:
             raise ValueError(f"{values} is a probe file. Probe measures command-to-motion onset, which "
@@ -127,3 +139,43 @@ def export(values, model, out):
     ActuatorID's own export (actuatorid.sim.apply_values). Acceleration limits, which MuJoCo has no
     field for, go into custom numerics that MujocoBus applies. Returns the joints written."""
     return _core.export_actuatorid(str(model), str(out), load_actuatorid(values))
+
+
+FIRMWARE_REGISTERS = ("P", "D", "bias", "dead_cw", "dead_ccw", "torque_limit", "acceleration")
+FIRMWARE_FIELDS = ("tau", "kemf", "damping", "friction", "limit", "delay", "armature")
+
+
+def load_firmware(values):
+    """An ActuatorID firmware-model values file (model = "firmware", written by actuatorid.save_firmware
+    or `actuatorid-calibrate --actuator firmware`) or library entry, for Robot(..., firmware=...):
+    the registers of every joint from its [registers] table and the motor from its [[joint]] table."""
+    values = values_path(values)
+    with open(values, "rb") as f:
+        data = tomllib.load(f)
+    if data.get("model") != "firmware":
+        raise ValueError(f"{values} holds no firmware-model values (model = \"firmware\"); "
+                         "export a delayed PD fit with sim2servo export instead")
+    registers, joints = data.get("registers", {}), data.get("joint", [])
+    missing = [k for k in FIRMWARE_REGISTERS if not isinstance(registers.get(k), list) or len(registers[k]) != len(joints)]
+    if missing:
+        raise ValueError(f"{values}: [registers] needs one value per joint of {', '.join(missing)}")
+    if any(registers.get("I", [0])):
+        raise ValueError(f"{values}: register I must be 0; the firmware model has no integral term")
+    out = _core.FirmwareValues()
+    out.d_period = int(registers.get("d_period", 10))
+    if "counts" in registers:
+        out.counts = float(registers["counts"])
+    parsed = []
+    for i, table in enumerate(joints):
+        missing = [k for k in ("name", *FIRMWARE_FIELDS) if k not in table]
+        if missing:
+            raise ValueError(f"{values}: joint {table.get('name', '?')} has no {', '.join(missing)}")
+        joint = _core.FirmwareJoint()
+        joint.joint = table["name"]
+        for k in FIRMWARE_REGISTERS:
+            setattr(joint, k, float(registers[k][i]) if k == "acceleration" else int(registers[k][i]))
+        for k in FIRMWARE_FIELDS:
+            setattr(joint, k, float(table[k]))
+        parsed.append(joint)
+    out.joints = parsed
+    return out

@@ -1,0 +1,25 @@
+# ActuatorID save_firmware: one hinge (firmware_one_joint.xml), for firmware_one_joint.csv.
+model = "firmware"
+
+[registers]
+P = [16]
+D = [32]
+I = [0]
+bias = [16]
+dead_cw = [1]
+dead_ccw = [1]
+torque_limit = [1000]
+acceleration = [39]
+d_period = 10
+counts = 651.89864690440334
+volts = 7.4000000000000004
+
+[[joint]]
+name = "hinge"
+tau = 3
+kemf = 0.5
+damping = 0.3
+friction = 0
+limit = 2.5
+delay = 0.0035
+armature = 0.02

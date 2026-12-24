@@ -5,6 +5,7 @@ import tomllib
 from pathlib import Path
 
 import mujoco
+import numpy as np
 import pytest
 
 import sim2servo
@@ -242,3 +243,41 @@ def test_real_library_entries(tmp_path):
         if name not in library.entries():
             pytest.skip(f"actuatorid {name} entry needs actuatorid 0.19.2 or newer")
         assert len(sim2servo.export(f"library:{name}", MODEL, tmp_path / f"{name}.xml")) == 6
+
+
+FIRMWARE = ROOT / "tests/data/firmware_so101.toml"  # actuatorid.save_firmware: SO-101 follower registers
+
+
+def model_at_1ms(tmp_path):
+    spec = mujoco.MjSpec.from_file(str(MODEL))
+    spec.option.timestep = 0.001
+    path = tmp_path / "so101_1ms.xml"
+    path.write_text(spec.to_xml())
+    return path
+
+
+def test_firmware_values_load_and_refuse_export(tmp_path):
+    values = sim2servo.load_firmware(FIRMWARE)
+    assert [j.joint for j in values.joints][:2] == ["shoulder_pan", "shoulder_lift"]
+    assert values.d_period == 10 and values.counts == pytest.approx(4096 / (2 * 3.141592653589793))
+    assert [j.torque_limit for j in values.joints] == [1000] * 5 + [500]
+    assert values.joints[1].P == 32 and values.joints[0].acceleration == 39.0
+    with pytest.raises(ValueError, match="firmware_controller"):
+        sim2servo.export(FIRMWARE, MODEL, tmp_path / "x.xml")
+    with pytest.raises(ValueError, match="no firmware-model values"):
+        sim2servo.load_firmware(VALUES)
+    with pytest.raises(RuntimeError, match="1 ms"):
+        Robot("so101", firmware=FIRMWARE)  # the bundled model steps at 2 ms
+
+
+def test_run_with_the_firmware_model(tmp_path):
+    model = model_at_1ms(tmp_path)
+    result = Robot("so101", model=model, firmware=FIRMWARE).run("excite", hz=50, duration=2.0)
+    stock = Robot("so101", model=model).run("excite", hz=50, duration=2.0)
+    assert result.ticks == stock.ticks == 100
+    position, goal = (np.reshape(x, (result.ticks, -1)) for x in (result.position, result.goal))
+    gap = np.abs(position - goal)[50:].max()
+    assert np.isfinite(position).all() and 0 < gap < 0.05, gap  # it follows the excite multisine
+    assert np.abs(position - np.reshape(stock.position, (stock.ticks, -1))).max() > 1e-3
+    assert cli.main(["run", "--robot", "so101", "--model", str(model), "--firmware", str(FIRMWARE),
+                     "--policy", "excite", "--duration", "0.2", "--log", str(tmp_path / "run.csv")]) == 0

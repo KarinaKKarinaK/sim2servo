@@ -75,7 +75,8 @@ void maybe_setup_realtime(const RobotConfig& config) {
 
 }  // namespace
 
-Robot Robot::sim(RobotConfig config, double command_delay, bool realtime) {
+Robot Robot::sim(RobotConfig config, double command_delay, bool realtime,
+                 std::optional<FirmwareValues> firmware) {
 #ifdef SIM2SERVO_HAS_MUJOCO
   if (config.sim_model.empty()) throw std::invalid_argument("robot config has no sim.model");
   Robot robot;
@@ -83,6 +84,7 @@ Robot Robot::sim(RobotConfig config, double command_delay, bool realtime) {
   MujocoBusOptions options;
   options.command_delay = command_delay;
   options.realtime = realtime || robot.config_->realtime;
+  options.firmware = std::move(firmware);
   auto bus = std::make_unique<MujocoBus>(*robot.config_, options);
   robot.clock_ = &bus->clock();
   robot.bus_ = std::move(bus);
@@ -91,6 +93,7 @@ Robot Robot::sim(RobotConfig config, double command_delay, bool realtime) {
   (void)config;
   (void)command_delay;
   (void)realtime;
+  (void)firmware;
   throw std::runtime_error("sim2servo was built without MuJoCo (SIM2SERVO_WITH_MUJOCO=OFF)");
 #endif
 }

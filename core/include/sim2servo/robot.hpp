@@ -1,12 +1,14 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "sim2servo/bus.hpp"
 #include "sim2servo/clock.hpp"
 #include "sim2servo/config.hpp"
+#include "sim2servo/firmware.hpp"
 #include "sim2servo/loop.hpp"
 #include "sim2servo/policy.hpp"
 #include "sim2servo/probe.hpp"
@@ -17,8 +19,10 @@ namespace sim2servo {
 class Robot {
  public:
   // MuJoCo model from config.sim_model; command_delay adds a transport delay (seconds). With
-  // realtime the loop is paced by the wall clock instead of running as fast as possible.
-  static Robot sim(RobotConfig config, double command_delay = 0.0, bool realtime = false);
+  // realtime the loop is paced by the wall clock instead of running as fast as possible. With
+  // firmware the joints run ActuatorID's firmware servo model (MujocoBusOptions::firmware).
+  static Robot sim(RobotConfig config, double command_delay = 0.0, bool realtime = false,
+                   std::optional<FirmwareValues> firmware = std::nullopt);
   // Servos on a serial port (Feetech or Dynamixel, from the config's bus type), steady clock.
   static Robot hardware(RobotConfig config, const std::string& port);
 

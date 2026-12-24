@@ -2,6 +2,7 @@ add_library(sim2servo_core
   src/clock.cpp
   src/config.cpp
   src/delay.cpp
+  src/firmware.cpp
   src/log.cpp
   src/loop.cpp
   src/policy.cpp

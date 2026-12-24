@@ -1,4 +1,5 @@
 #include <nanobind/nanobind.h>
+#include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
@@ -7,6 +8,7 @@
 #include <stdexcept>
 
 #include "sim2servo/config.hpp"
+#include "sim2servo/firmware.hpp"
 #include "sim2servo/log.hpp"
 #include "sim2servo/mujoco_export.hpp"
 #include "sim2servo/robot.hpp"
@@ -100,7 +102,7 @@ NB_MODULE(_core, m) {
 
   nb::class_<sim2servo::Robot>(m, "Robot")
       .def_static("sim", &sim2servo::Robot::sim, "config"_a, "command_delay"_a = 0.0,
-                  "realtime"_a = false)
+                  "realtime"_a = false, "firmware"_a = nb::none())
       .def_static("hardware", &sim2servo::Robot::hardware, "config"_a, "port"_a)
       .def(
           "run",
@@ -130,6 +132,30 @@ NB_MODULE(_core, m) {
             return robot.probe(options);
           },
           "joint"_a, "amplitude"_a, "steps"_a, "hold_s"_a, "rate_hz"_a);
+
+  nb::class_<sim2servo::FirmwareJoint>(m, "FirmwareJoint")
+      .def(nb::init<>())
+      .def_rw("joint", &sim2servo::FirmwareJoint::joint)
+      .def_rw("P", &sim2servo::FirmwareJoint::p)
+      .def_rw("D", &sim2servo::FirmwareJoint::d)
+      .def_rw("bias", &sim2servo::FirmwareJoint::bias)
+      .def_rw("dead_cw", &sim2servo::FirmwareJoint::dead_cw)
+      .def_rw("dead_ccw", &sim2servo::FirmwareJoint::dead_ccw)
+      .def_rw("torque_limit", &sim2servo::FirmwareJoint::torque_limit)
+      .def_rw("acceleration", &sim2servo::FirmwareJoint::acceleration)
+      .def_rw("tau", &sim2servo::FirmwareJoint::tau)
+      .def_rw("kemf", &sim2servo::FirmwareJoint::kemf)
+      .def_rw("damping", &sim2servo::FirmwareJoint::damping)
+      .def_rw("friction", &sim2servo::FirmwareJoint::friction)
+      .def_rw("limit", &sim2servo::FirmwareJoint::limit)
+      .def_rw("delay", &sim2servo::FirmwareJoint::delay)
+      .def_rw("armature", &sim2servo::FirmwareJoint::armature);
+
+  nb::class_<sim2servo::FirmwareValues>(m, "FirmwareValues")
+      .def(nb::init<>())
+      .def_rw("joints", &sim2servo::FirmwareValues::joints)
+      .def_rw("d_period", &sim2servo::FirmwareValues::d_period)
+      .def_rw("counts", &sim2servo::FirmwareValues::counts);
 
   nb::class_<sim2servo::ActuatorValues>(m, "ActuatorValues")
       .def(nb::init<>())

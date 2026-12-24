@@ -1,0 +1,75 @@
+# ActuatorID save_firmware: SO-101 arm (so101.toml), so101_start.toml motors, the follower's registers.
+model = "firmware"
+
+[registers]
+P = [16, 32, 32, 16, 16, 16]
+D = [32, 32, 32, 32, 32, 32]
+I = [0, 0, 0, 0, 0, 0]
+bias = [16, 16, 16, 16, 16, 16]
+dead_cw = [1, 1, 1, 1, 1, 1]
+dead_ccw = [1, 1, 1, 1, 1, 1]
+torque_limit = [1000, 1000, 1000, 1000, 1000, 500]
+acceleration = [39, 39, 39, 39, 39, 39]
+d_period = 10
+counts = 651.89864690440334
+volts = 7.4000000000000004
+
+[[joint]]
+name = "shoulder_pan"
+tau = 3
+kemf = 0.7914858442
+damping = 0.2231141558
+friction = 0.05
+limit = 1.026325117
+delay = 0.01
+armature = 0.02
+
+[[joint]]
+name = "shoulder_lift"
+tau = 3
+kemf = 0.7490411307
+damping = 0.2655588693
+friction = 0.05
+limit = 1.221570799
+delay = 0.01
+armature = 0.02
+
+[[joint]]
+name = "elbow_flex"
+tau = 3
+kemf = 0.7537916119
+damping = 0.2608083881
+friction = 0.05
+limit = 1.199718585
+delay = 0.01
+armature = 0.02
+
+[[joint]]
+name = "wrist_flex"
+tau = 3
+kemf = 0.8229899708
+damping = 0.1916100292
+friction = 0.05
+limit = 0.8814061345
+delay = 0.01
+armature = 0.02
+
+[[joint]]
+name = "wrist_roll"
+tau = 3
+kemf = 0.831423235
+damping = 0.183176765
+friction = 0.05
+limit = 0.8426131192
+delay = 0.01
+armature = 0.02
+
+[[joint]]
+name = "gripper"
+tau = 3
+kemf = 0.8318439873
+damping = 0.1827560127
+friction = 0.05
+limit = 0.8406776583
+delay = 0.01
+armature = 0.02

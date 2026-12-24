@@ -1,12 +1,14 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "sim2servo/bus.hpp"
 #include "sim2servo/clock.hpp"
 #include "sim2servo/config.hpp"
+#include "sim2servo/firmware.hpp"
 
 namespace sim2servo {
 
@@ -18,6 +20,12 @@ struct MujocoBusOptions {
   // physics forward by the same amount of time and then sleeps until t. Used to measure loop
   // timing against the real clock (benchmarks/loop_bench.py) without hardware.
   bool realtime = false;
+  // ActuatorID's firmware-emulating servo model in place of the model's actuators: each joint's
+  // actuator becomes a torque motor driven by FirmwareLoop at 1 kHz, and the joint gets the
+  // values' armature, damping (plus kemf, so MuJoCo integrates the back-EMF implicitly) and
+  // friction loss. Every configured joint needs values; the model timestep must be 1 ms or 1 ms
+  // divided by a whole number. The acceleration ramp then comes from the values' registers.
+  std::optional<FirmwareValues> firmware;
 };
 
 // Bus backed by a MuJoCo model. Each configured joint needs a joint and an actuator of the same

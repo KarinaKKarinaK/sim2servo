@@ -118,6 +118,42 @@ assumes. Isaac Lab and mjlab configs are ActuatorID's job (`actuatorid-export`).
 `export_delay` and `delay_snippet` still exist in C++ and the bindings for writing a known delay
 (tests use them), but the CLI no longer writes probe results into a model.
 
+## Firmware servo model
+
+ActuatorID's opt-in firmware model (`actuatorid-calibrate --actuator firmware`, a values file with
+`model = "firmware"`, a `[registers]` table and `[[joint]]` rows) has no MuJoCo actuator form, so
+`export` refuses it. MujocoBus runs it instead: `Robot("so101", model=..., firmware="my_arm.toml")`
+in Python, `sim2servo run --firmware my_arm.toml`, or `MujocoBusOptions::firmware` in C++.
+`sim2servo.load_firmware` reads the file (Python `tomllib`, as `load_actuatorid` does).
+
+`FirmwareLoop` (core/firmware.hpp, no MuJoCo dependency) is ActuatorID's `simulate_firmware` loop one
+tick at a time: acceleration ramp, delay interpolated between ticks, error in whole encoder counts
+(round half to even), dead zone, `P * e / 4 + D * de / 8` with `de` refreshed every `d_period`
+ticks, start-force bias, torque limit register, then motor torque `clamp(tau * duty - kemf * v, ±limit)`
+at the nominal voltage. It does not allocate per tick.
+
+MujocoBus with firmware values:
+
+| ActuatorID | MuJoCo |
+|---|---|
+| actuator | torque motor: gain 1, no bias, no control or force limit, gear 1, no actuator delay |
+| `armature` | joint `armature` |
+| `damping` + `kemf` | joint `damping`, so MuJoCo integrates the back-EMF implicitly; the bus adds `kemf * v` back to the torque, which leaves `tau * duty` while the motor is not saturated |
+| `friction` | joint `frictionloss` (ActuatorID smooths Coulomb friction with `tanh`) |
+| `delay`, registers | in `FirmwareLoop`, on the commands |
+
+The loop ticks once every `1 ms / timestep` physics steps and holds its torque in between, so the
+timestep must be 1 ms or 1 ms divided by a whole number; others are refused. Commands are held
+between writes. The `sim2servo_acceleration_<joint>` numerics are ignored: the ramp comes from the
+registers.
+
+Parity (tests/test_firmware.cpp, fixtures in tests/data from ActuatorID's Julia `simulate_firmware`
+at 1 kHz samples): on the SO-101 with the follower's registers, a 10 ms delay and a step in every
+joint, the drive of `FirmwareLoop` equals ActuatorID's on all 2400 joint ticks (400 ticks, 6 joints). On one hinge
+(`firmware_one_joint.xml`, Euler at 1 ms, the step `simulate_firmware` takes) MujocoBus follows the
+Julia trajectory to 3e-16 rad over 1.2 s, with a 3.5 ms delay. On an arm the rigid-body dynamics
+are MuJoCo's, and friction differs as above, so the match is then not to rounding.
+
 ## Buses
 
 `Bus` has three methods: `num_joints`, `read(Reading&)`, `write(goal)`. Units are radians and

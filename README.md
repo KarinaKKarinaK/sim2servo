@@ -77,6 +77,7 @@ flowchart LR
 | `sim2servo export --from my_arm.toml --to mujoco --model so101.xml --out so101_cal.xml` | Writes a calibrated copy of the MuJoCo model. |
 | `sim2servo export --from library:sts3215-follower --model so101.xml` | The same with values from ActuatorID's library (`pip install actuatorid`), no arm needed. |
 | `sim2servo run --robot so101 --model so101_cal.xml --policy p.onnx` | The same loop on the calibrated sim. |
+| `sim2servo run --robot so101 --model so101_1ms.xml --firmware my_arm.toml --policy p.onnx` | The sim with ActuatorID's firmware servo model (`actuatorid-calibrate --actuator firmware`): the STS3215's own 1 kHz position loop drives each joint. Needs a 1 ms timestep. |
 | `sim2servo probe --robot so101 --port P` | Timing check: loop period, jitter, overruns, command-to-motion onset. |
 
 ### From ActuatorID values to a policy on the SO-101

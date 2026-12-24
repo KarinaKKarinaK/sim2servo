@@ -1,0 +1,15 @@
+<!-- One hinge about the vertical axis, so gravity does no work: the same body as the one-joint arm
+     the parity fixture firmware_one_joint.csv was simulated on with ActuatorID's simulate_firmware.
+     Euler integration at 1 ms, the integration simulate_firmware uses. -->
+<mujoco model="firmware_one_joint">
+  <option timestep="0.001" integrator="Euler"/>
+  <worldbody>
+    <body name="link">
+      <joint name="hinge" type="hinge" axis="0 0 1"/>
+      <inertial pos="0.03 0 0" mass="0.1" diaginertia="1e-5 1e-5 2e-5"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="hinge" joint="hinge" kp="10" forcerange="-3 3"/>
+  </actuator>
+</mujoco>

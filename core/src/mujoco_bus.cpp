@@ -7,7 +7,9 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <optional>
 #include <stdexcept>
+#include <string>
 
 #include "sim2servo/mujoco_export.hpp"
 
@@ -65,6 +67,14 @@ struct MujocoBus::Impl {
   std::vector<double> ramp_goal;
   std::vector<double> ramp_speed;
   double command_delay = 0.0;
+  // ActuatorID's firmware model, when set: the loop runs every steps_per_tick physics steps.
+  std::optional<FirmwareLoop> firmware;
+  int steps_per_tick = 1;
+  long steps = 0;
+  std::vector<double> kemf;
+  std::vector<double> position;
+  std::vector<double> velocity;
+  std::vector<double> torque;
   SimClock sim_clock{*this};
   RealtimeClock realtime_clock{*this};
   bool realtime = false;
@@ -81,7 +91,7 @@ struct MujocoBus::Impl {
 
   void apply(const std::vector<double>& goal) {
     command = goal;
-    update_ctrl(false);
+    if (!firmware) update_ctrl(false);  // the firmware loop reads the command on its next tick
   }
 
   // The servo firmware's acceleration ramp, as ActuatorID's FirmwareRamp: the goal moves toward the
@@ -106,6 +116,66 @@ struct MujocoBus::Impl {
     }
   }
 
+  // One firmware tick. The joint damping holds kemf, which MuJoCo integrates implicitly; adding
+  // kemf * v back leaves the motor's own torque while it is not saturated.
+  void firmware_tick() {
+    for (std::size_t j = 0; j < actuator.size(); ++j) {
+      position[j] = data->qpos[qpos_adr[j]];
+      velocity[j] = data->qvel[dof_adr[j]];
+    }
+    firmware->tick(command.data(), position.data(), velocity.data(), torque.data());
+    for (std::size_t j = 0; j < actuator.size(); ++j) {
+      data->ctrl[actuator[j]] = torque[j] + kemf[j] * velocity[j];
+    }
+  }
+
+  // Turns each joint's actuator into a torque motor for the firmware loop and puts the motor's
+  // armature, damping and friction on the joint.
+  void use_firmware(const RobotConfig& config, const FirmwareValues& values) {
+    const double h = model->opt.timestep;
+    steps_per_tick = static_cast<int>(std::lround(kFirmwareTick / h));
+    if (steps_per_tick < 1 || std::abs(steps_per_tick * h - kFirmwareTick) > 1e-9) {
+      throw std::runtime_error(
+          "the firmware model ticks at 1 kHz: the MuJoCo timestep must be 1 ms "
+          "or 1 ms divided by a whole number, not " +
+          std::to_string(h) + " s");
+    }
+    FirmwareValues ordered;
+    ordered.d_period = values.d_period;
+    ordered.counts = values.counts;
+    for (std::size_t j = 0; j < config.joints.size(); ++j) {
+      const std::string& name = config.joints[j].name;
+      const auto found = std::find_if(values.joints.begin(), values.joints.end(),
+                                      [&](const FirmwareJoint& v) { return v.joint == name; });
+      if (found == values.joints.end()) {
+        throw std::runtime_error("the firmware values have no joint '" + name + "'");
+      }
+      ordered.joints.push_back(*found);
+      const int dof = dof_adr[j];
+      const int act = actuator[j];
+      model->dof_armature[dof] = found->armature;
+      model->dof_damping[dof] = found->damping + found->kemf;
+      model->dof_frictionloss[dof] = found->friction;
+      model->actuator_dyntype[act] = mjDYN_NONE;
+      model->actuator_gaintype[act] = mjGAIN_FIXED;
+      model->actuator_biastype[act] = mjBIAS_NONE;
+      for (int k = 0; k < mjNGAIN; ++k) model->actuator_gainprm[act * mjNGAIN + k] = k == 0 ? 1 : 0;
+      for (int k = 0; k < mjNBIAS; ++k) model->actuator_biasprm[act * mjNBIAS + k] = 0;
+      for (int k = 0; k < 6; ++k) model->actuator_gear[act * 6 + k] = k == 0 ? 1 : 0;
+      model->actuator_ctrllimited[act] = 0;
+      model->actuator_forcelimited[act] = 0;
+      model->actuator_delay[act] = 0;  // the firmware values carry their own delay
+      kemf.push_back(found->kemf);
+      data->ctrl[act] = 0.0;
+    }
+    firmware.emplace(std::move(ordered));
+    position.assign(actuator.size(), 0.0);
+    velocity.assign(actuator.size(), 0.0);
+    torque.assign(actuator.size(), 0.0);
+    for (std::size_t j = 0; j < actuator.size(); ++j) position[j] = data->qpos[qpos_adr[j]];
+    firmware->reset(position);
+  }
+
   void step_until(double t) {
     const double eps = 0.5 * model->opt.timestep;
     while (data->time < t - eps) {
@@ -113,7 +183,12 @@ struct MujocoBus::Impl {
         apply(pending.front().goal);
         pending.pop_front();
       }
-      update_ctrl(true);
+      if (firmware) {
+        if (steps % steps_per_tick == 0) firmware_tick();
+        ++steps;
+      } else {
+        update_ctrl(true);
+      }
       mj_step(model, data);
     }
   }
@@ -186,6 +261,7 @@ MujocoBus::MujocoBus(const RobotConfig& config, MujocoBusOptions options)
                                std::to_string(component));
     impl_->sensor_adr.push_back(m->sensor_adr[sensor] + std::max(component, 0));
   }
+  if (options.firmware) impl_->use_firmware(config, *options.firmware);
   mj_forward(impl_->model, impl_->data);
 }
 

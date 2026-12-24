@@ -69,7 +69,7 @@ def _calibrate(args):
 
 
 def _run(args):
-    robot = _robot(args, realtime=args.realtime)
+    robot = _robot(args, realtime=args.realtime, firmware=args.firmware)
     result = robot.run(args.policy, hz=args.hz, duration=args.duration, log=args.log)
     t = result.timing
     print(f"{result.ticks} ticks, period {t['period_mean'] * 1e3:.2f} ms, "
@@ -115,6 +115,8 @@ def main(argv=None):
                         "(peak excite.amplitude from the robot YAML, default 0.05 rad)")
     r.add_argument("--port")
     r.add_argument("--model", help="MuJoCo XML instead of the robot's sim model, e.g. from export")
+    r.add_argument("--firmware", help="simulation only: ActuatorID firmware-model values TOML; the joints then run "
+                                      "the STS3215 position loop at 1 kHz (needs a 1 ms timestep)")
     r.add_argument("--hz", type=float, help="default: rate_hz from the robot YAML")
     r.add_argument("--duration", type=float, default=10.0)
     r.add_argument("--log", default="run.csv")

@@ -1,6 +1,7 @@
 """Python package tests. Everything runs on MujocoBus; no hardware needed."""
 
 import csv
+import re
 import tomllib
 from pathlib import Path
 
@@ -95,15 +96,15 @@ def test_cli(tmp_path, monkeypatch, capsys):
     assert cli.main(["export", "--from", str(VALUES), "--to", "mujoco", "--model", str(MODEL),
                      "--out", "cal.xml"]) == 0
     assert Path("cal.xml").exists()
-    assert cli.main(["export", "--from", "probe.toml", "--model", str(MODEL), "--out", "x.xml"]) == 1
+    assert cli.main(["export", "--from", "probe.toml", "--model", str(MODEL), "--out", "x.xml"]) == 2
     assert cli.main(["run", "--robot", "so101", "--model", "cal.xml", "--policy", str(POLICY),
                      "--duration", "1"]) == 0
     assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "1"]) == 0
-    assert "50 ticks" in capsys.readouterr().out
-    assert cli.main(["run", "--robot", "so101", "--policy", "missing.onnx"]) == 1
+    assert re.search(r"^  ticks +50$", capsys.readouterr().out, re.M)
+    assert cli.main(["run", "--robot", "so101", "--policy", "missing.onnx"]) == 2
     assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "0.2",
                      "--realtime"]) == 0
-    assert "ticks, period" in capsys.readouterr().out  # wall-clock paced: overruns vary
+    assert "  period " in capsys.readouterr().out  # wall-clock paced: overruns vary
 
 
 def test_calibrate_without_actuatorid(tmp_path, monkeypatch, capsys):
@@ -112,9 +113,9 @@ def test_calibrate_without_actuatorid(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None if name == "actuatorid" else real(name, *a))
     for i in range(2):
         Robot("so101").run(POLICY, hz=50, duration=0.5, log=tmp_path / f"run{i}.csv")
-    assert cli.main(["calibrate", "--logs", str(tmp_path)]) == 1
+    assert cli.main(["calibrate", "--logs", str(tmp_path)]) == 2
     assert "pip install actuatorid" in capsys.readouterr().err
-    assert cli.main(["calibrate", "--logs", str(tmp_path / "empty")]) == 1
+    assert cli.main(["calibrate", "--logs", str(tmp_path / "empty")]) == 2
 
 
 FOLLOWER = ROOT / "examples/so101_follower"  # ActuatorID 0.16 fit of an SO-101 follower
@@ -224,7 +225,7 @@ def test_export_library_entries(tmp_path, fake_library):
     assert cli.main(["export", "--from", "library:sts3215-follower", "--model", str(MODEL),
                      "--out", str(tmp_path / "ramped.xml")]) == 0
     assert cli.main(["export", "--from", "library:nope", "--model", str(MODEL),
-                     "--out", str(tmp_path / "x.xml")]) == 1
+                     "--out", str(tmp_path / "x.xml")]) == 2
 
 
 def test_library_entry_without_actuatorid(tmp_path, monkeypatch, capsys):
@@ -233,7 +234,7 @@ def test_library_entry_without_actuatorid(tmp_path, monkeypatch, capsys):
     with pytest.raises(RuntimeError, match="pip install actuatorid"):
         sim2servo.load_actuatorid("library:sts3215-follower")
     assert cli.main(["export", "--from", "library:sts3215-follower", "--model", str(MODEL),
-                     "--out", str(tmp_path / "x.xml")]) == 1
+                     "--out", str(tmp_path / "x.xml")]) == 2
     assert "needs the actuatorid package" in capsys.readouterr().err
 
 
@@ -281,3 +282,42 @@ def test_run_with_the_firmware_model(tmp_path):
     assert np.abs(position - np.reshape(stock.position, (stock.ticks, -1))).max() > 1e-3
     assert cli.main(["run", "--robot", "so101", "--model", str(model), "--firmware", str(FIRMWARE),
                      "--policy", "excite", "--duration", "0.2", "--log", str(tmp_path / "run.csv")]) == 0
+
+
+def test_cli_help_and_output_conventions(tmp_path, monkeypatch, capsys):
+    # --help is plain and stable with NO_COLOR and a fixed width
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setenv("COLUMNS", "100")
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["--help"])
+    assert stop.value.code == 0
+    text = capsys.readouterr().out
+    assert text.startswith("usage: sim2servo [-h] [--version] COMMAND ...\n\nRun policies on servo robots or MuJoCo")
+    assert "examples:\n  sim2servo run --robot so101 --policy examples/beam/beam.onnx --duration 10" in text
+    assert "\x1b[" not in text
+    with pytest.raises(SystemExit):
+        cli.main(["run", "--help"])
+    text = capsys.readouterr().out
+    assert "\nrobot:\n  --robot ROBOT" in text and "\nloop:\n" in text and "\noutput:\n  --log LOG" in text
+    # a usage error: one error line and a hint, exit 2, no traceback
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["probe"])
+    err = capsys.readouterr().err
+    assert stop.value.code == 2 and err == ("error: the following arguments are required: --robot\n"
+                                           "hint: see 'sim2servo probe --help'\n"), err
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["export", "--from", "missing.toml", "--model", str(MODEL)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: ") and "Traceback" not in err, err
+    # results as aligned fields on stdout, the note on stderr
+    assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "0.2"]) == 0
+    out, err = capsys.readouterr()
+    assert re.search(r"^  ticks     10\n  period    20.00 ms\n", out, re.M) and "\x1b[" not in out + err, out
+    assert "note: no --port given" in err and err.startswith("sim2servo ")
+    assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "0.2", "--quiet"]) == 0
+    assert capsys.readouterr().err == ""
+    # colour only when forced
+    monkeypatch.delenv("NO_COLOR")
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "0.2"]) == 0
+    assert "\x1b[36mnote:\x1b[0m" in capsys.readouterr().err

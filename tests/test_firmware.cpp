@@ -124,14 +124,17 @@ TEST_CASE("FirmwareLoop gives simulate_firmware's drive tick for tick") {
   loop.reset(position);
   int mismatches = 0;
   int driven = 0;
-  const auto before = sim2servo_test::allocation_count();
+  std::size_t allocations = 0;
   for (std::size_t k = 0; k < ticks; ++k) {
     for (std::size_t j = 0; j < 6; ++j) {
       const std::string& name = values.joints[j].joint;
       goal[j] = columns.at("command_" + name)[k];
       position[j] = columns.at("angle_" + name)[k];
     }
+    // Only the tick is counted: the column lookups above build strings, which allocate on libstdc++.
+    const auto ticking = sim2servo_test::allocation_count();
     loop.tick(goal.data(), position.data(), velocity.data(), torque.data());
+    allocations += sim2servo_test::allocation_count() - ticking;
     for (std::size_t j = 0; j < 6; ++j) {
       const double expected = columns.at("duty_" + values.joints[j].joint)[k];
       // The drive is a whole number of 0.1 % steps (or a quarter or eighth of one): equal, not
@@ -143,7 +146,7 @@ TEST_CASE("FirmwareLoop gives simulate_firmware's drive tick for tick") {
       CHECK(torque[j] == std::clamp(v.tau * loop.duty()[j], -v.limit, v.limit));
     }
   }
-  CHECK(sim2servo_test::allocation_count() == before);
+  CHECK(allocations == 0);
   CHECK(mismatches == 0);
   CHECK(driven > 1000);  // the fixture saturates, holds in the dead zone and moves in between
 }

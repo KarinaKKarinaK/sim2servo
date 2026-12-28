@@ -131,7 +131,8 @@ TEST_CASE("FirmwareLoop gives simulate_firmware's drive tick for tick") {
       goal[j] = columns.at("command_" + name)[k];
       position[j] = columns.at("angle_" + name)[k];
     }
-    // Only the tick is counted: the column lookups above build strings, which allocate on libstdc++.
+    // Only the tick is counted: the column lookups above build strings, which allocate on
+    // libstdc++.
     const auto ticking = sim2servo_test::allocation_count();
     loop.tick(goal.data(), position.data(), velocity.data(), torque.data());
     allocations += sim2servo_test::allocation_count() - ticking;

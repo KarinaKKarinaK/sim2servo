@@ -40,15 +40,15 @@ controller works; a gain on the real arm is not shown yet and is the v0.1 test. 
 
 No robot needed: without `--port` every command runs against the robot's MuJoCo model. On hardware, `run` and `probe` move the arm from where it rests to its home pose over 3 s, back afterwards, and switch the motors off on exit.
 
-Not on PyPI. Install from source (needs a C++17 compiler and CMake 3.20 or newer), or take a wheel
-for Linux (x86_64, aarch64), macOS (arm64) or Windows (AMD64) from the artifacts of the [Wheels](.github/workflows/wheels.yml) workflow.
-The Windows wheel runs MuJoCo, ONNX policies and `export`; it has no Feetech or Dynamixel bus, so `--port` gives a clear error there:
+`pip install sim2servo` installs the latest release from [PyPI](https://pypi.org/project/sim2servo/), with wheels
+for Linux (x86_64, aarch64), macOS (arm64) and Windows (AMD64). To build from source instead you need a C++17
+compiler and CMake 3.20 or newer, as below. The Windows wheel runs MuJoCo, ONNX policies and `export`; it has no Feetech or Dynamixel bus, so `--port` gives a clear error there:
 
 ```bash
 git clone https://github.com/KarinaKKarinaK/sim2servo.git && cd sim2servo
 python3 -m venv .venv && . .venv/bin/activate   # own environment: pins mujoco==4.1.0
-pip install .                                   # builds the C++ core
-python examples/beam/train.py                   # trains the beam policy, writes beam.onnx
+pip install ".[train]"                          # builds the C++ core; [train] adds numpy and onnx
+python examples/beam/train.py                   # retrains the beam policy, rewrites examples/beam/beam.onnx
 sim2servo run --robot so101 --policy examples/beam/beam.onnx --duration 10
 ```
 
@@ -79,6 +79,10 @@ flowchart LR
 | `sim2servo run --robot so101 --model so101_cal.xml --policy p.onnx` | The same loop on the calibrated sim. |
 | `sim2servo run --robot so101 --model so101_1ms.xml --firmware my_arm.toml --policy p.onnx` | The sim with ActuatorID's firmware servo model (`actuatorid-calibrate --actuator firmware`): the STS3215's own 1 kHz position loop drives each joint. Needs a 1 ms timestep. |
 | `sim2servo probe --robot so101 --port P` | Timing check: loop period, jitter, overruns, command-to-motion onset. |
+
+For `--firmware`, make the 1 ms model from a copy of the robot's model with `<option timestep="0.001">`.
+Results go to stdout as aligned fields, notes to stderr; `-q`/`--quiet` (after the command) keeps only the results.
+A wrong file, port or flag prints `error:` and a `hint:` and exits with status 2. `sim2servo --version` prints the version.
 
 ### From ActuatorID values to a policy on the SO-101
 

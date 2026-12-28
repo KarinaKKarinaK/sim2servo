@@ -49,10 +49,16 @@ std::size_t pick_joint(const RobotConfig& config, const std::string& name) {
 
 }  // namespace
 
-ProbeResult probe(Bus& bus, Clock& clock, const RobotConfig& config, const ProbeOptions& options) {
-  if (options.steps < 1 || options.hold_s <= 0.0 || options.amplitude <= 0.0) {
-    throw std::invalid_argument("probe: steps, hold_s and amplitude must be positive");
+void check_probe_options(const ProbeOptions& options) {
+  if (options.steps < 1 || !(options.hold_s > 0.0) || !std::isfinite(options.hold_s) || !(options.amplitude > 0.0) ||
+      !std::isfinite(options.amplitude)) {
+    throw std::invalid_argument("probe: steps, hold_s and amplitude must be positive and finite");
   }
+  check_loop_options({options.rate_hz, options.hold_s * (options.steps + 1)});
+}
+
+ProbeResult probe(Bus& bus, Clock& clock, const RobotConfig& config, const ProbeOptions& options) {
+  check_probe_options(options);
   const std::size_t joint = pick_joint(config, options.joint);
   StepController controller(config, joint, options);
   LoopOptions loop;

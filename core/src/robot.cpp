@@ -128,6 +128,8 @@ void Robot::go_back() {
 }
 
 LoopResult Robot::run(Controller& controller, double rate_hz, double duration_s) {
+  // Before go_home, so a bad value does not leave the arm holding at home.
+  check_loop_options({rate_hz, duration_s});
   maybe_setup_realtime(*config_);
   go_home();
   LoopResult result =
@@ -137,6 +139,8 @@ LoopResult Robot::run(Controller& controller, double rate_hz, double duration_s)
 }
 
 ProbeResult Robot::probe(const ProbeOptions& options) {
+  // Before go_home, so a bad value does not leave the arm holding at home.
+  check_probe_options(options);
   maybe_setup_realtime(*config_);
   go_home();
   ProbeResult result = sim2servo::probe(*bus_, *clock_, *config_, options);

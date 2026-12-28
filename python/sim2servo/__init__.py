@@ -21,7 +21,7 @@ if sys.platform == "win32":
 
 from . import _core
 
-__version__ = "0.0.5"
+__version__ = "0.0.6"
 __all__ = ["Robot", "export", "load_actuatorid", "load_firmware", "values_path", "robot_config_path", "ROBOTS"]
 
 ROBOTS = Path(__file__).parent / "robots"
@@ -32,7 +32,7 @@ def robot_config_path(robot):
     path = Path(robot)
     if path.suffix in (".yaml", ".yml"):
         if not path.exists():
-            raise FileNotFoundError(path)
+            raise FileNotFoundError(f"no robot file {path}")
         return path
     bundled = ROBOTS / f"{robot}.yaml"
     if not bundled.exists():
@@ -72,7 +72,7 @@ class Robot:
     def run(self, policy, hz=None, duration=10.0, log=None):
         """Run an ONNX policy, or "excite" (small multisine around home, no policy file), at a
         fixed rate. Returns the result; writes a CSV if `log` is set."""
-        result = self._robot.run(str(policy), float(hz or self.config.rate_hz), float(duration))
+        result = self._robot.run(str(policy), float(self.config.rate_hz if hz is None else hz), float(duration))
         if log is not None:
             result.write_csv(str(log))
         return result
@@ -159,7 +159,8 @@ def load_firmware(values):
     missing = [k for k in FIRMWARE_REGISTERS if not isinstance(registers.get(k), list) or len(registers[k]) != len(joints)]
     if missing:
         raise ValueError(f"{values}: [registers] needs one value per joint of {', '.join(missing)}")
-    if any(registers.get("I", [0])):
+    integral = registers.get("I", [0])
+    if any(integral if isinstance(integral, list) else [integral]):
         raise ValueError(f"{values}: register I must be 0; the firmware model has no integral term")
     out = _core.FirmwareValues()
     out.d_period = int(registers.get("d_period", 10))

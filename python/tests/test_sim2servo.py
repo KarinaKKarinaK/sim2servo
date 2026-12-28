@@ -269,6 +269,12 @@ def test_firmware_values_load_and_refuse_export(tmp_path):
         sim2servo.load_firmware(VALUES)
     with pytest.raises(RuntimeError, match="1 ms"):
         Robot("so101", firmware=FIRMWARE)  # the bundled model steps at 2 ms
+    # I as one number instead of one per joint: refused with the same message, not a TypeError
+    text = Path(FIRMWARE).read_text()
+    scalar = tmp_path / "scalar_i.toml"
+    scalar.write_text(re.sub(r"(?m)^I = \[.*\]$", "I = 3", text) if re.search(r"(?m)^I = \[", text) else text.replace("[registers]", "[registers]\nI = 3", 1))
+    with pytest.raises(ValueError, match="register I must be 0"):
+        sim2servo.load_firmware(scalar)
 
 
 def test_run_with_the_firmware_model(tmp_path):
@@ -321,3 +327,18 @@ def test_cli_help_and_output_conventions(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FORCE_COLOR", "1")
     assert cli.main(["run", "--robot", "so101", "--policy", str(POLICY), "--duration", "0.2"]) == 0
     assert "\x1b[36mnote:\x1b[0m" in capsys.readouterr().err
+
+
+def test_run_rejects_a_zero_rate_and_a_negative_duration(tmp_path, monkeypatch, capsys):
+    # hz=0 used to fall back to the YAML rate, and a negative duration ran 0 ticks with exit 0
+    with pytest.raises(ValueError, match="rate_hz"):
+        Robot("so101").run("excite", hz=0, duration=0.1)
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["run", "--robot", "so101", "--policy", "excite", "--duration", "-1", "-q"]) == 2
+    assert capsys.readouterr().err.startswith("error: run_loop: duration_s")
+    assert cli.main(["run", "--robot", "missing.yaml", "--policy", "excite", "-q"]) == 2
+    assert capsys.readouterr().err == "error: no robot file missing.yaml\nhint: check the path\n"
+    model = tmp_path / "cal.xml"
+    sim2servo.export(VALUES, MODEL, model)
+    assert cli.main(["run", "--robot", "so101", "--model", str(model), "--policy", "excite", "--duration", "0.1"]) == 0
+    assert f"using the MuJoCo model {model}" in capsys.readouterr().err

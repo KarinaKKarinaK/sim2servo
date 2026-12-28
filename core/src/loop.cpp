@@ -42,9 +42,18 @@ TimingStats compute_timing(const std::vector<double>& tick_starts, const std::ve
   return s;
 }
 
+void check_loop_options(const LoopOptions& options) {
+  if (!(options.rate_hz > 0.0) || !std::isfinite(options.rate_hz)) {
+    throw std::invalid_argument("run_loop: rate_hz must be positive and finite");
+  }
+  if (!(options.duration_s >= 0.0) || !std::isfinite(options.duration_s)) {
+    throw std::invalid_argument("run_loop: duration_s must be zero or positive and finite");
+  }
+}
+
 LoopResult run_loop(Bus& bus, Clock& clock, Controller& controller,
                     const std::vector<std::string>& joint_names, const LoopOptions& options) {
-  if (options.rate_hz <= 0.0) throw std::invalid_argument("run_loop: rate_hz must be positive");
+  check_loop_options(options);
   if (joint_names.size() != bus.num_joints()) {
     throw std::invalid_argument("run_loop: joint names do not match the bus");
   }

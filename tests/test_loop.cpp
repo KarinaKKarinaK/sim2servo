@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 
 #include "alloc_counter.hpp"
 #include "sim2servo/loop.hpp"
@@ -121,6 +122,24 @@ TEST_CASE("loop rejects a joint list that does not match the bus") {
   FakeBus bus(clock, 2, 0.0);
   RampController controller(clock, 0, 0.0);
   CHECK_THROWS_AS(sim2servo::run_loop(bus, clock, controller, {"a"}, {}), std::invalid_argument);
+}
+
+TEST_CASE("loop rejects a negative or non-finite duration and a zero or non-finite rate") {
+  ManualClock clock;
+  FakeBus bus(clock, 1, 0.0);
+  RampController controller(clock, 0, 0.0);
+  const double inf = std::numeric_limits<double>::infinity();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  for (const sim2servo::LoopOptions bad : {sim2servo::LoopOptions{50.0, -1.0},
+                                           {50.0, inf},
+                                           {50.0, nan},
+                                           {0.0, 1.0},
+                                           {-50.0, 1.0},
+                                           {nan, 1.0},
+                                           {inf, 1.0}}) {
+    CHECK_THROWS_AS(sim2servo::run_loop(bus, clock, controller, {"a"}, bad), std::invalid_argument);
+  }
+  CHECK(sim2servo::run_loop(bus, clock, controller, {"a"}, {50.0, 0.0}).log.t_read.empty());
 }
 
 TEST_CASE("the loop does not allocate once it is running") {

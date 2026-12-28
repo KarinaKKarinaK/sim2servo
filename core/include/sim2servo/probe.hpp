@@ -33,6 +33,9 @@ struct ProbeResult {
 
 // Holds every joint at its start position and steps one joint. Measures loop timing and the delay
 // from each step's write to the first detected motion (see delay.hpp: step_onset).
+// Throws std::invalid_argument for options probe cannot run with; Robot::probe calls it before moving the arm.
+void check_probe_options(const ProbeOptions& options);
+
 ProbeResult probe(Bus& bus, Clock& clock, const RobotConfig& config, const ProbeOptions& options);
 
 // TOML with the delay, the randomization range and the loop timing.

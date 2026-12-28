@@ -394,3 +394,13 @@ TEST_CASE("MujocoBus reads one component of a vector sensor with name[i]") {
   CHECK_THROWS_AS(sim2servo::MujocoBus(config), std::runtime_error);  // no such component
   fs::remove(xml);
 }
+
+TEST_CASE("probe rejects bad options before it moves the arm") {
+  sim2servo::ProbeOptions options;
+  options.hold_s = std::nan("");
+  CHECK_THROWS_AS(sim2servo::check_probe_options(options), std::invalid_argument);
+  options = {};
+  options.rate_hz = 0.0;
+  CHECK_THROWS_AS(sim2servo::check_probe_options(options), std::invalid_argument);
+  CHECK_NOTHROW(sim2servo::check_probe_options(sim2servo::ProbeOptions{}));
+}

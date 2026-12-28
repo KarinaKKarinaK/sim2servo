@@ -62,6 +62,10 @@ struct LoopResult {
 LoopResult run_loop(Bus& bus, Clock& clock, Controller& controller,
                     const std::vector<std::string>& joint_names, const LoopOptions& options);
 
+// Throws std::invalid_argument unless rate_hz is positive and finite and duration_s is zero or
+// positive and finite. run_loop calls it; Robot::run calls it before moving the arm home.
+void check_loop_options(const LoopOptions& options);
+
 // Per-phase durations and tick start times to TimingStats. Exposed for tests.
 TimingStats compute_timing(const std::vector<double>& tick_starts, const std::vector<double>& reads,
                            const std::vector<double>& computes, const std::vector<double>& writes,

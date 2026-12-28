@@ -81,7 +81,8 @@ def _ms(seconds, digits=2):
 
 def _robot(args, **kwargs):
     if args.port is None:
-        _note(f"no --port given: using the MuJoCo model of '{args.robot}'")
+        _note(f"no --port given: using the MuJoCo model {args.model}" if args.model else
+              f"no --port given: using the MuJoCo model of '{args.robot}'")
     return Robot(args.robot, port=args.port, model=args.model, **kwargs)
 
 
@@ -143,7 +144,8 @@ def _run(args):
     ]))
 
 
-HINTS = {"pip install actuatorid": "pip install actuatorid", "doesn't exist": "check the path", "No such file": "check the path"}
+HINTS = {"pip install actuatorid": "pip install actuatorid", "doesn't exist": "check the path", "No such file": "check the path",
+         "no robot file": "check the path"}
 
 
 def _parser():

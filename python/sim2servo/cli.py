@@ -156,9 +156,13 @@ def _parser():
                             "  sim2servo export --from my_arm.toml --model so101.xml --out so101_cal.xml\n\n"
                             f"Report problems at {ISSUES}")
     parser.add_argument("--version", action="version", version=f"sim2servo {__version__}")
+    quiet = "print the results only: no header or notes"
+    parser.add_argument("-q", "--quiet", action="store_true", help=quiet)
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("-q", "--quiet", action="store_true", help="print the results only: no header or notes")
+    # SUPPRESS keeps a -q given before the command from being reset by the subcommand's default.
+    common.add_argument("-q", "--quiet", action="store_true", default=argparse.SUPPRESS, help=quiet)
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    parser.commands = sub.choices
 
     p = sub.add_parser("probe", parents=[common], help="quick timing check: loop period, jitter, motion onset",
                        description="Quick timing check: loop period, jitter and command-to-motion onset of one joint.",
@@ -208,7 +212,8 @@ def _parser():
     target.add_argument("--port", help="serial port; omit to use the MuJoCo model")
     target.add_argument("--model", help="MuJoCo XML instead of the robot's sim model, e.g. from export")
     target.add_argument("--firmware", help="simulation only: ActuatorID firmware-model values TOML; the joints then run "
-                                           "the STS3215 position loop at 1 kHz (needs a 1 ms timestep)")
+                                           "the STS3215 position loop at 1 kHz (needs a 1 ms timestep; "
+                                           "the bundled so101 has a 1 ms model)")
     loop = r.add_argument_group("loop")
     loop.add_argument("--policy", required=True,
                       help="ONNX file, or 'excite': small multisine around home on every joint "
@@ -225,7 +230,10 @@ def _parser():
 
 def main(argv=None):
     global QUIET
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args, extra = parser.parse_known_args(argv)
+    if extra:  # name the subcommand in the hint, not the top-level parser
+        parser.commands[args.command].error(f"unrecognized arguments: {' '.join(extra)}")
     QUIET = args.quiet
     try:
         status = args.func(args)

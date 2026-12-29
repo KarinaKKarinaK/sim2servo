@@ -5,7 +5,7 @@
     export("my_arm.toml", "so101.xml", "so101_cal.xml")       # ActuatorID values -> MuJoCo model
     export("library:sts3215-follower", "so101.xml", "so101_cal.xml")  # ActuatorID library entry
     Robot("so101", model="so101_cal.xml").run("beam.onnx", hz=50)  # simulation (MujocoBus)
-    Robot("so101", model="so101_1ms.xml", firmware="my_arm.toml").run("beam.onnx")  # firmware servo model
+    Robot("so101", firmware="my_arm.toml").run("beam.onnx")  # firmware servo model, 1 ms bundled model
 """
 
 import os
@@ -51,7 +51,8 @@ class Robot:
     firmware= (simulation only) takes an ActuatorID firmware-model values file (model = "firmware",
     from `actuatorid-calibrate --actuator firmware`): each joint's actuator then becomes a torque
     motor driven by the STS3215's own 1 kHz position loop, see `load_firmware`. The MuJoCo timestep
-    must be 1 ms or 1 ms divided by a whole number.
+    must be 1 ms or 1 ms divided by a whole number. Without model=, a `<model>_1ms.xml` next to the
+    robot's sim model is used if there is one, such as the bundled so101_beam_1ms.xml.
     """
 
     def __init__(self, robot, port=None, model=None, command_delay=0.0, realtime=False, firmware=None):
@@ -60,6 +61,11 @@ class Robot:
             self.config.realtime = True
         if model is not None:
             self.config.sim_model = str(Path(model).resolve())
+        elif firmware is not None and port is None and self.config.sim_model:
+            fast = Path(self.config.sim_model)
+            fast = fast.with_name(f"{fast.stem}_1ms.xml")
+            if fast.exists():
+                self.config.sim_model = str(fast)
         self.simulated = port is None
         if self.simulated:
             values = None if firmware is None else load_firmware(firmware)

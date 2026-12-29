@@ -1,0 +1,5 @@
+<!-- so101_beam.xml at a 1 ms timestep, for the firmware servo model (run --firmware). -->
+<mujoco model="so101_beam_1ms">
+  <include file="so101_beam.xml"/>
+  <option timestep="0.001"/>
+</mujoco>

@@ -77,11 +77,13 @@ flowchart LR
 | `sim2servo export --from my_arm.toml --to mujoco --model so101.xml --out so101_cal.xml` | Writes a calibrated copy of the MuJoCo model. |
 | `sim2servo export --from library:sts3215-follower --model so101.xml` | The same with values from ActuatorID's library (`pip install actuatorid`), no arm needed. |
 | `sim2servo run --robot so101 --model so101_cal.xml --policy p.onnx` | The same loop on the calibrated sim. |
-| `sim2servo run --robot so101 --model so101_1ms.xml --firmware my_arm.toml --policy p.onnx` | The sim with ActuatorID's firmware servo model (`actuatorid-calibrate --actuator firmware`): the STS3215's own 1 kHz position loop drives each joint. Needs a 1 ms timestep. |
+| `sim2servo run --robot so101 --firmware my_arm.toml --policy p.onnx` | The sim with ActuatorID's firmware servo model (`actuatorid-calibrate --actuator firmware`): the STS3215's own 1 kHz position loop drives each joint. Needs a 1 ms timestep. |
 | `sim2servo probe --robot so101 --port P` | Timing check: loop period, jitter, overruns, command-to-motion onset. |
 
-For `--firmware`, make the 1 ms model from a copy of the robot's model with `<option timestep="0.001">`.
-Results go to stdout as aligned fields, notes to stderr; `-q`/`--quiet` (after the command) keeps only the results.
+With `--firmware`, the bundled so101 uses its 1 ms model, `robots/models/so101_beam_1ms.xml`, which includes
+`so101_beam.xml` and sets `<option timestep="0.001"/>`. For your own robot, put a `<model>_1ms.xml` like it next to
+the robot's sim model; a `--model` must already step at 1 ms.
+Results go to stdout as aligned fields, notes to stderr; `-q`/`--quiet` keeps only the results.
 A wrong file, port or flag prints `error:` and a `hint:` and exits with status 2. `sim2servo --version` prints the version.
 
 ### From ActuatorID values to a policy on the SO-101

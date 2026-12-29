@@ -268,7 +268,7 @@ def test_firmware_values_load_and_refuse_export(tmp_path):
     with pytest.raises(ValueError, match="no firmware-model values"):
         sim2servo.load_firmware(VALUES)
     with pytest.raises(RuntimeError, match="1 ms"):
-        Robot("so101", firmware=FIRMWARE)  # the bundled model steps at 2 ms
+        Robot("so101", model=MODEL, firmware=FIRMWARE)  # a given model is used as is, and this one steps at 2 ms
     # I as one number instead of one per joint: refused with the same message, not a TypeError
     text = Path(FIRMWARE).read_text()
     scalar = tmp_path / "scalar_i.toml"
@@ -290,6 +290,27 @@ def test_run_with_the_firmware_model(tmp_path):
                      "--policy", "excite", "--duration", "0.2", "--log", str(tmp_path / "run.csv")]) == 0
 
 
+def test_firmware_run_on_the_bundled_robot(tmp_path):
+    # without --model, so101 switches to its bundled 1 ms model
+    robot = Robot("so101", firmware=FIRMWARE)
+    assert Path(robot.config.sim_model).name == "so101_beam_1ms.xml"
+    assert robot.run("excite", hz=50, duration=0.4).ticks == 20
+    assert cli.main(["run", "--robot", "so101", "--firmware", str(FIRMWARE), "--policy", "excite",
+                     "--duration", "0.2", "--log", str(tmp_path / "run.csv"), "-q"]) == 0
+
+
+def test_cli_quiet_before_the_command_and_subcommand_hint(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.chdir(tmp_path)
+    for argv in (["-q", "run"], ["--quiet", "run"], ["run", "-q"]):
+        assert cli.main([*argv, "--robot", "so101", "--policy", "excite", "--duration", "0.1"]) == 0
+        assert capsys.readouterr().err == "", argv
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["run", "--robot", "so101", "--policy", "excite", "--nope"])
+    assert stop.value.code == 2
+    assert capsys.readouterr().err == "error: unrecognized arguments: --nope\nhint: see 'sim2servo run --help'\n"
+
+
 def test_cli_help_and_output_conventions(tmp_path, monkeypatch, capsys):
     # --help is plain and stable with NO_COLOR and a fixed width
     monkeypatch.setenv("NO_COLOR", "1")
@@ -298,7 +319,7 @@ def test_cli_help_and_output_conventions(tmp_path, monkeypatch, capsys):
         cli.main(["--help"])
     assert stop.value.code == 0
     text = capsys.readouterr().out
-    assert text.startswith("usage: sim2servo [-h] [--version] COMMAND ...\n\nRun policies on servo robots or MuJoCo")
+    assert text.startswith("usage: sim2servo [-h] [--version] [-q] COMMAND ...\n\nRun policies on servo robots or MuJoCo")
     assert "examples:\n  sim2servo run --robot so101 --policy examples/beam/beam.onnx --duration 10" in text
     assert "\x1b[" not in text
     with pytest.raises(SystemExit):

@@ -21,7 +21,7 @@ if sys.platform == "win32":
 
 from . import _core
 
-__version__ = "0.0.6"
+__version__ = "0.0.7"
 __all__ = ["Robot", "export", "load_actuatorid", "load_firmware", "values_path", "robot_config_path", "ROBOTS"]
 
 ROBOTS = Path(__file__).parent / "robots"
